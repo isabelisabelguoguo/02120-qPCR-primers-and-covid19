@@ -36,6 +36,7 @@ SITES = {   # name: (JavaScript file, annealing temperature, dimer and hairpin c
     "Version 1: website (GC only)": (os.path.join(PROJECT, "website", "primer_design.js"), None, False),
     "Version 2: website_temperature": (os.path.join(PROJECT, "website_temperature", "primer_design.js"), 55.0, False),
     "Version 3: website_structures": (os.path.join(PROJECT, "website_structures", "primer_design.js"), 55.0, True),
+    "website_learn (Version 3 copy, default lengths)": (os.path.join(PROJECT, "website_learn", "primer_design.js"), 55.0, True),
 }
 
 

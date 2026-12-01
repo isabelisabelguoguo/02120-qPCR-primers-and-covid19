@@ -1,0 +1,739 @@
+<title>How a COVID Test Works</title>
+<meta name="description" content="See how qPCR primers find the virus, how the probe makes a positive trustworthy, then design your own primers and compare them with NCBI Primer-BLAST.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* VOICE everyday: a science-museum exhibit that turns into a lab tool
+   IDEA the inside of a qPCR machine: dark chamber, coloured primers, the probe's green glow
+   PICTURE a step-through animation of one target being found, copied and counted
+   COLOUR deep navy chamber, white panels; orange forward, cyan reverse, violet probe, FAM green glow, magenta for matches
+   TYPE IBM Plex Sans Condensed + IBM Plex Sans (same family as Versions 1-3)
+   LAYOUT laptop: title row, then the chamber full width with caption beside; phone: title, chamber, caption, controls */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1322);--panel:light-dark(#f3f5f9,#151d30);--ink:light-dark(#13203a,#e6ecf5);
+  --muted:light-dark(#566079,#9aa6bd);--line:light-dark(#d6dbe5,#2a3550);
+  --navy:#0b1f4b;--navy2:#08163a;--fwd:#ff9f1c;--rev:#3cc4ef;--probe:#b388ff;--glow:#2fe08a;
+  --btn:light-dark(#0b1f4b,#2fe08a);--btnink:light-dark(#ffffff,#08163a);--match:light-dark(#d10f58,#ff5c9a);
+  --warn:light-dark(#9a4b00,#ffb15c);
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font-body);overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1180px;margin:0 auto}
+h1,h2{font-family:var(--font-head);font-weight:600;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:8px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px;max-width:68ch}
+a{color:inherit}
+.dark{background:var(--navy);color:#eef3ff}
+.dark .muted{color:#aab8d8}
+.muted{color:var(--muted)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 32px;padding-bottom:20px}
+.top p{margin:8px 0 0;color:#c8d3ee}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-size:14px;text-decoration:none;border:1px solid #3a5190;border-radius:20px;padding:6px 12px;color:#dfe7fb;white-space:nowrap}
+nav a:hover,nav a:focus-visible{border-color:var(--glow);color:#fff}
+.sim{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:stretch}
+.fig{position:relative;min-height:400px;border-radius:12px;background:var(--navy2);overflow:hidden}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.side{display:flex;flex-direction:column;gap:16px}
+.cap{background:#12285e;border-radius:12px;padding:18px}
+.cap .step{font-size:14px;color:var(--glow);font-weight:600}
+.cap h3{font-size:22px;font-family:var(--font-head);margin:4px 0 8px}
+.cap p{color:#d6e0f7;font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{width:30px;height:30px;border-radius:50%;border:1px solid #3a5190;background:transparent;color:#dfe7fb;font:600 13px var(--font-body);cursor:pointer}
+.pill[aria-current=true]{background:var(--glow);border-color:var(--glow);color:var(--navy2)}
+button{font:600 15px var(--font-body);border-radius:8px;padding:10px 16px;cursor:pointer;border:1px solid transparent;min-height:44px}
+.dark button.b{background:#1b3677;color:#fff;border-color:#3a5190}
+.dark button.b:hover{border-color:var(--glow)}
+.dark button.go{background:var(--glow);color:var(--navy2)}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#c8d3ee}
+.key i{display:inline-block;width:18px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.how{border-top:1px solid #2c4383;padding-top:14px;font-size:15px;color:#c8d3ee}
+.how b{color:#fff}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.probefig{background:var(--navy2);border-radius:12px;padding:12px;min-height:220px}
+.probefig svg{width:100%;height:auto;display:block}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.seg button{background:var(--panel);color:var(--ink);border-color:var(--line);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.verdict{font:600 20px var(--font-head);margin-top:10px}
+.points{display:grid;gap:14px}
+.points div{border-left:3px solid var(--line);padding-left:14px}
+.points .good{border-color:var(--glow)}
+.points .bad{border-color:var(--warn)}
+form{display:grid;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.ex{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ex button{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500}
+.ex button:hover{border-color:var(--btn)}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:6px}
+label small{font-weight:400;color:var(--muted)}
+textarea,input,select{font:16px var(--font-mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{resize:vertical;font-size:13px;line-height:1.4}
+textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--btn);outline-offset:1px}
+.seqs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
+.rng{display:flex;align-items:center;gap:6px}
+.rng input{text-align:center;padding-inline:4px}
+.hint{font-size:13px;color:var(--muted);margin-top:4px}
+button.run{background:var(--btn);color:var(--btnink);justify-self:start;padding-inline:28px}
+button.run:disabled{opacity:.6;cursor:wait}
+.status{font-size:15px;margin:16px 0 8px}
+.err{color:var(--warn);font-weight:600}
+.warn{color:var(--warn);font-size:14px;margin:4px 0}
+.cards{display:grid;gap:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.map{position:relative;height:34px;margin:10px 0 14px}
+.map .gene{position:absolute;left:0;right:0;top:15px;height:4px;border-radius:2px;background:var(--line)}
+.map .prod{position:absolute;top:10px;height:14px;border-radius:3px;background:color-mix(in srgb,var(--glow) 30%,transparent)}
+.map .o{position:absolute;top:8px;height:18px;border-radius:3px;min-width:4px}
+.o.f{background:var(--fwd)}.o.r{background:var(--rev)}.o.p{background:var(--probe)}
+.o.hit{outline:3px solid var(--match);outline-offset:1px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td.seq{font-family:var(--font-mono);font-size:13px;overflow-wrap:anywhere}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.copy{font:500 13px var(--font-body);padding:4px 8px;min-height:0;background:transparent;color:var(--muted);border-color:var(--line)}
+.badge{display:inline-block;font-size:12px;font-weight:600;color:#fff;background:var(--match);border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+mark{background:color-mix(in srgb,var(--match) 18%,transparent);color:inherit;outline:2px solid var(--match);border-radius:3px;padding:0 2px}
+.tracks{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 12px;align-items:center;font-size:13px}
+.tracks .map{margin:0;height:26px}
+.tracks .map .gene{top:11px}.tracks .map .o{top:4px}.tracks .map .prod{top:6px}
+.tracks .lab{white-space:nowrap}
+.sep{grid-column:1/-1;border-top:1px solid var(--line);margin:6px 0}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:600}
+footer{font-size:14px;color:var(--muted)}
+@media(max-width:860px){.sim{grid-template-columns:1fr}.two{grid-template-columns:1fr}.seqs{grid-template-columns:1fr}}
+@media(max-width:600px){.fig{min-height:300px}table{font-size:13px}th,td{padding:6px 4px}.tracks{grid-template-columns:64px minmax(0,1fr)}}
+</style>
+
+<header class="band dark" style="padding-bottom:0">
+  <div class="in top">
+    <div>
+      <h1>How a COVID Test Finds the Virus</h1>
+      <p>Watch primers find the virus, see why the probe matters, then design your own. Newest version of our primer designer.</p>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#watch">1 Watch</a><a href="#probe">2 The probe</a><a href="#design">3 Design primers</a><a href="#compare">4 Compare with NCBI</a>
+    </nav>
+  </div>
+</header>
+
+<section class="band dark" id="watch" style="padding-top:8px">
+  <div class="in sim">
+    <div class="fig" id="fig"><canvas id="cv" role="img" aria-label="Animation of a PCR test, step by step"></canvas></div>
+    <div class="side">
+      <div class="cap" aria-live="polite">
+        <div class="step" id="capStep">Step 1 of 6</div>
+        <h3 id="capTitle"></h3>
+        <p id="capText"></p>
+      </div>
+      <div class="ctrl">
+        <button class="b" id="back" type="button">Back</button>
+        <button class="go" id="play" type="button">Play</button>
+        <button class="b" id="next" type="button">Next</button>
+        <button class="b" id="virus" type="button" hidden>Try a sample without virus</button>
+      </div>
+      <div class="pills" id="pills"></div>
+      <div class="key">
+        <span><i style="background:var(--fwd)"></i>forward primer</span>
+        <span><i style="background:var(--rev)"></i>reverse primer</span>
+        <span><i style="background:var(--probe)"></i>probe</span>
+        <span><i style="background:var(--glow)"></i>target gene</span>
+      </div>
+      <div class="how">
+        <b>How primers work.</b> A primer is a short piece of DNA, about 20 letters, made to match
+        one spot on the virus. Each letter only pairs with its partner (A with T, G with C), so a
+        primer only sticks where all its letters match. Two primers mark the two ends of the target,
+        and the enzyme copies only what lies between them.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="probe">
+  <div class="in two">
+    <div>
+      <h2>The probe: why a positive can be trusted</h2>
+      <p class="muted">Choose what is in the tube.</p>
+      <div class="seg" role="group" aria-label="What is in the tube">
+        <button type="button" data-k="virus" aria-pressed="true">Virus</button>
+        <button type="button" data-k="dimer" aria-pressed="false">Primers stuck together</button>
+        <button type="button" data-k="human" aria-pressed="false">Human DNA only</button>
+      </div>
+      <div class="probefig"><svg id="probeSvg" viewBox="0 0 560 230" role="img" aria-label="Probe diagram"></svg></div>
+      <div class="verdict" id="probeVerdict"></div>
+      <p id="probeText" class="muted"></p>
+    </div>
+    <div class="points">
+      <div><h3>What the probe is</h3>
+        <p>A third short piece of DNA that matches the middle of the target. One end carries a
+        dye that glows; the other carries a quencher that keeps the dye dark while they are close.</p></div>
+      <div><h3>How it lights up</h3>
+        <p>When the enzyme copies the target, it runs into the probe and chops it. The dye drifts
+        away from the quencher and glows. Each new copy frees more dye, so the tube gets brighter
+        every cycle.</p></div>
+      <div class="good"><h3>Why a positive is reliable</h3>
+        <p>Light needs three matches on the same piece of virus: the forward primer, the reverse
+        primer and the probe. Stray copies, such as primers stuck to each other or primers that land
+        on human DNA, don't contain the probe's sequence, so they stay dark. False positives are rare.</p></div>
+      <div class="bad"><h3>What it can't promise</h3>
+        <p>A negative is not proof. If the virus has mutated where a primer or the probe binds, or
+        the swab caught too little virus, the tube stays dark: a false negative. That is what our
+        project checks for each variant. Contamination from another sample can still, rarely, give a false positive.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="design" style="background:var(--panel)">
+  <div class="in">
+    <h2>Design primers</h2>
+    <p class="muted">Paste a genome and the gene to target. The designer picks a forward primer, a reverse primer and a probe, and keeps a design only if it makes one product in the whole genome.</p>
+    <form id="form" class="panel" style="background:var(--bg)" novalidate>
+      <div class="ex"><span class="muted" style="font-size:14px">Examples:</span><span id="exButtons" class="ex"></span>
+        <button type="button" id="clear">Clear</button></div>
+      <div class="seqs">
+        <div><label for="genome">Genome <small id="gCount"></small></label>
+          <textarea id="genome" rows="4" spellcheck="false" placeholder="Paste a genome (plain letters or FASTA)"></textarea></div>
+        <div><label for="target">Target gene <small id="tCount"></small></label>
+          <textarea id="target" rows="4" spellcheck="false" placeholder="Paste the gene to detect"></textarea></div>
+      </div>
+      <div class="set">
+        <div><label for="anneal">Annealing temperature</label>
+          <div class="rng"><input id="anneal" type="number" min="45" max="72" step="0.5" value="55"><span>°C</span></div>
+          <div class="hint" id="tmHint"></div></div>
+        <div><label for="pMin">Primer length</label>
+          <div class="rng"><input id="pMin" type="number" min="18" max="35" value="18"><span>to</span><input id="pMax" type="number" min="18" max="35" value="24"></div>
+          <div class="hint">bases</div></div>
+        <div><label for="qMin">Probe length</label>
+          <div class="rng"><input id="qMin" type="number" min="18" max="35" value="18"><span>to</span><input id="qMax" type="number" min="18" max="35" value="30"></div>
+          <div class="hint">bases</div></div>
+        <div><label for="xMin">Product length</label>
+          <div class="rng"><input id="xMin" type="number" min="54" value="60"><span>to</span><input id="xMax" type="number" min="54" value="150"></div>
+          <div class="hint">base pairs</div></div>
+        <div><label for="mm">Mismatches allowed</label>
+          <select id="mm"><option>0</option><option>1</option><option selected>2</option></select>
+          <div class="hint">when checking for other binding spots</div></div>
+      </div>
+      <button class="run" id="run" type="submit">Design primers</button>
+    </form>
+    <div id="out"></div>
+  </div>
+</section>
+
+<section class="band" id="compare">
+  <div class="in">
+    <h2>Compare with NCBI Primer-BLAST</h2>
+    <p class="muted" id="cmpIntro"></p>
+    <div class="ex" style="margin:4px 0 8px"><button type="button" class="run" id="runPB" disabled>Run Primer-BLAST with these settings</button>
+      <span id="pbStatus" class="muted" style="font-size:14px" aria-live="polite"></span></div>
+    <div id="cmp"></div>
+    <details id="pasteBox">
+      <summary>Paste Primer-BLAST results instead</summary>
+      <p class="muted" style="margin-top:8px">If the button can't reach NCBI, run <a href="https://www.ncbi.nlm.nih.gov/tools/primer-blast/">Primer-BLAST</a> yourself with the target gene as its template, then copy its results page and paste it here.</p>
+      <textarea id="paste" rows="5" spellcheck="false" placeholder="Primer pair 1&#10;Forward primer  GCAGTCAAGCCTCTTCTCGT  Plus  20 ..."></textarea>
+      <button type="button" class="run" id="usePaste" style="margin-top:8px">Compare</button>
+    </details>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="in">02-120 Programming for Scientists. The designer is Version 3 of our primer designer (temperature, primer dimers, hairpins, whole-genome specificity), with adjustable lengths. Every design still needs lab testing.</div>
+</footer>
+
+<script src="example_data.js"></script>
+<script src="primer_design.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PD = window.PrimerDesign;
+
+// ===================== 1. THE ANIMATION =====================
+const STEPS = [
+  ["The virus's genes", "COVID's genes are RNA. The test first copies them into DNA: two strands zipped together by matching letters. The glowing stretch is the target gene the test looks for."],
+  ["Heat to 95 °C: the strands come apart", "Heat breaks the pairs between the letters, and the two strands separate. Now each strand's letters are open for something else to pair with."],
+  ["Cool to 55 °C: primers find their match", "Millions of primers float in the tube. A primer that lands on the wrong spot has mismatched letters and falls off. The forward and reverse primers stick only at the two ends of the target, and the probe sticks in between."],
+  ["Warm to 72 °C: the enzyme copies", "The enzyme starts at each primer and builds a new strand, letter by letter. On its way it chops the probe, and the freed dye glows."],
+  ["Repeat: copies double every cycle", "Heat, cool, warm: one cycle takes about a minute. Every copy becomes a template for the next cycle, so the number of target copies doubles each time."],
+  ["The test: watch the light rise", "The machine measures the glow after every cycle. If the virus is there, the light crosses the line after about 20 to 30 cycles: positive. No virus, no copies, no light: negative."],
+];
+const DUR = [3800, 3200, 5200, 5200, 6000, 5200];
+const cv = $("cv"), fig = $("fig"), ctx = cv.getContext("2d");
+let step = 0, t0 = performance.now(), playing = !reduce, hasVirus = true, W = 0, H = 0;
+const C = {fwd:"#ff9f1c", rev:"#3cc4ef", probe:"#b388ff", glow:"#2fe08a", strand:"#dbe4ff", rung:"rgba(219,228,255,.35)", bad:"#ff5c7a", q:"#4a5578", text:"#eef3ff", dim:"#8fa0c8"};
+const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+const seg = (t, a, b) => ease((t - a) / (b - a));
+
+const pills = $("pills");
+pills.innerHTML = STEPS.map((_, i) => `<button class="pill" type="button" data-i="${i}" aria-label="Step ${i + 1}">${i + 1}</button>`).join("");
+pills.onclick = (e) => { const b = e.target.closest("button"); if (b) go(+b.dataset.i); };
+function go(i) {
+  step = Math.max(0, Math.min(STEPS.length - 1, i)); t0 = performance.now();
+  $("capStep").textContent = `Step ${step + 1} of ${STEPS.length}`;
+  $("capTitle").textContent = STEPS[step][0];
+  $("capText").textContent = STEPS[step][1];
+  pills.querySelectorAll(".pill").forEach((p, j) => p.setAttribute("aria-current", j === step));
+  $("virus").hidden = step !== 5;
+  if (reduce) draw();
+}
+$("back").onclick = () => go(step - 1);
+$("next").onclick = () => go(step + 1);
+$("play").onclick = () => {
+  playing = !playing;
+  if (playing && step === STEPS.length - 1 && performance.now() - t0 > DUR[step]) go(0);
+  $("play").textContent = playing ? "Pause" : "Play";
+};
+$("play").textContent = playing ? "Pause" : "Play";
+$("virus").onclick = () => {
+  hasVirus = !hasVirus; t0 = performance.now();
+  $("virus").textContent = hasVirus ? "Try a sample without virus" : "Try a sample with virus";
+  if (reduce) draw();
+};
+
+function size() {
+  const r = fig.getBoundingClientRect(), d = devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = W * d; cv.height = H * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  if (reduce) draw();
+}
+const ro = new ResizeObserver(size); ro.observe(fig);
+
+// letters for the strand (fixed pattern), 44 rungs from x=60 to x=940
+const BASES = "ATGCGTACCTGATCAGGCTAACGTTAGCCATGGATCCTAGGCAT";
+const X0 = 60, X1 = 940, N = 44, STEPX = (X1 - X0) / N, T0X = 420, T1X = 640;
+function line(x1, y1, x2, y2, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function label(txt, x, y, col, size, align) { ctx.fillStyle = col; ctx.font = `600 ${size}px "IBM Plex Sans", system-ui, sans-serif`; ctx.textAlign = align || "center"; ctx.fillText(txt, x, y); }
+function strand(y, dir, len) { // dir: +1 rungs point down, -1 up
+  line(X0, y, X1, y, C.strand, 5);
+  for (let i = 0; i < N; i++) { const x = X0 + STEPX * (i + .5); line(x, y, x, y + dir * len, C.rung, 3); }
+}
+function oligo(x1, x2, y, col, dir) { // a primer/probe bound at y, rungs toward the strand (dir)
+  line(x1, y, x2, y, col, 6);
+  for (let x = x1 + STEPX / 2; x < x2; x += STEPX) line(x, y, x, y + dir * 18, col, 2);
+}
+function enzyme(x, y) {
+  ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.ellipse(x, y, 20, 14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#08163a"; ctx.font = "600 10px system-ui"; ctx.textAlign = "center"; ctx.fillText("enzyme", x, y + 3);
+}
+function glowDot(x, y, r, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+  g.addColorStop(0, `rgba(47,224,138,${a})`); g.addColorStop(1, "rgba(47,224,138,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = C.glow; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+function scene(t) { // steps 0-3: one DNA molecule, logical size 1000 x 440
+  const open = step === 0 ? 0 : step === 1 ? seg(t, .1, .8) : 1;
+  const yT = 200 - 80 * open, yB = 240 + 80 * open, rung = 20;
+  const now = performance.now();
+  // target glow
+  const pulse = .5 + .5 * Math.sin(now / 400);
+  const glowA = step === 0 ? .18 + .1 * pulse : step === 2 ? .12 + seg(t, .7, .9) * (.25 + .15 * pulse) : step === 1 ? .15 : .3 + .12 * pulse;
+  ctx.fillStyle = `rgba(47,224,138,${glowA})`;
+  ctx.beginPath(); ctx.roundRect(T0X, yT - 14, T1X - T0X, yB - yT + 28, 10); ctx.fill();
+  label("target gene", (T0X + T1X) / 2, yT - 24, C.glow, 15);
+  strand(yT, 1, rung); strand(yB, -1, rung);
+  label("5'", X0 - 22, yT + 5, C.dim, 13); label("3'", X1 + 22, yT + 5, C.dim, 13);
+  label("3'", X0 - 22, yB + 5, C.dim, 13); label("5'", X1 + 22, yB + 5, C.dim, 13);
+  if (step === 0) {
+    ctx.font = "500 12px 'IBM Plex Mono', monospace"; ctx.fillStyle = C.dim; ctx.textAlign = "center";
+    for (let i = 0; i < N; i += 1) { const x = X0 + STEPX * (i + .5); ctx.fillText(BASES[i], x, yT - 10); }
+  }
+  if (step === 1) { label(`${Math.round(55 + 40 * seg(t, 0, .6))} °C`, 500, 228, "#ff8a65", 22); }
+  if (step < 2) return;
+  const pY = yB - 40, rY = yT + 40; // bound oligos sit 40 px from their strand
+  if (step === 2) {
+    // a wrong landing: a primer tries the left of the top strand, then leaves
+    const a = seg(t, 0, .18), b = seg(t, .3, .45);
+    if (b < 1) {
+      const y = rY + (1 - a) * 90 + b * 120, x = 180 - b * 40;
+      ctx.globalAlpha = 1 - b;
+      oligo(x, x + 60, y, C.rev, -1);
+      if (a === 1) for (const dx of [10, 40]) label("✕", x + dx, y + 26, C.bad, 16);
+      ctx.globalAlpha = 1;
+    }
+    label("55 °C", 500, 228, C.rev, 22);
+    const k = seg(t, .4, .75);
+    oligo(T0X - 280 * (1 - k), T0X + 60 - 280 * (1 - k), pY + 110 * (1 - k), C.fwd, 1);
+    oligo(T1X - 60 + 260 * (1 - k), T1X + 260 * (1 - k), rY - 110 * (1 - k), C.rev, -1);
+    const kp = seg(t, .5, .85);
+    oligo(500, 560, pY + 140 * (1 - kp), C.probe, 1);
+    ctx.fillStyle = C.glow; ctx.beginPath(); ctx.arc(500, pY + 140 * (1 - kp), 7, 0, 7); ctx.fill();
+    ctx.fillStyle = C.q; ctx.beginPath(); ctx.arc(560, pY + 140 * (1 - kp), 7, 0, 7); ctx.fill();
+    ctx.globalAlpha = .4; ctx.fillStyle = "#08163a"; ctx.beginPath(); ctx.arc(500, pY + 140 * (1 - kp), 7, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    if (t > .85) { label("forward primer", T0X + 30, pY + 66, C.fwd, 14); label("reverse primer", T1X - 30, rY - 50, C.rev, 14); label("probe", 530, pY - 30, C.probe, 14); }
+    return;
+  }
+  // step 3: copying
+  label("72 °C", 500, 228, "#ffd166", 22);
+  const e1 = T0X + 60 + (X1 - T0X - 60) * seg(t, .05, .9);
+  const e2 = T1X - 60 - (T1X - 60 - X0) * seg(t, .05, .9);
+  oligo(T0X, T0X + 60, pY, C.fwd, 1);
+  line(T0X + 60, pY, e1, pY, C.fwd, 4);
+  oligo(T1X - 60, T1X, rY, C.rev, -1);
+  line(e2, rY, T1X - 60, rY, C.rev, 4);
+  if (e1 < 500) {
+    oligo(500, 560, pY, C.probe, 1);
+    ctx.fillStyle = "#1c6b47"; ctx.beginPath(); ctx.arc(500, pY, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = C.q; ctx.beginPath(); ctx.arc(560, pY, 7, 0, 7); ctx.fill();
+  } else {
+    const f = seg(e1, 500, 700);
+    ctx.globalAlpha = 1 - f; line(520 + f * 40, pY - 20 * f, 560 + f * 60, pY - 40 * f, C.probe, 5);
+    ctx.fillStyle = C.q; ctx.beginPath(); ctx.arc(560 + f * 60, pY - 40 * f, 7, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    glowDot(500 - 30 * f, pY - 70 * f, 8, .9);
+    if (f > .5) label("dye freed: it glows", 470, pY - 96, C.glow, 15);
+  }
+  enzyme(e1, pY - 18); enzyme(e2, rY + 18);
+}
+
+function copies(t) { // step 4: doubling
+  const n = Math.min(6, Math.floor(seg(t, .05, .85) * 6.999));
+  const count = 2 ** n, cols = n <= 2 ? count : n <= 4 ? 8 : 16, rows = Math.ceil(count / cols);
+  const cw = 46, ch = 22, gx = 10, gy = 14, w = cols * (cw + gx) - gx, h = rows * (ch + gy) - gy;
+  const ox = 500 - w / 2, oy = 210 - h / 2;
+  for (let i = 0; i < count; i++) {
+    const x = ox + (i % cols) * (cw + gx), y = oy + Math.floor(i / cols) * (ch + gy);
+    ctx.fillStyle = "rgba(47,224,138,.25)"; ctx.fillRect(x - 3, y - 3, cw + 6, ch + 6);
+    line(x, y, x + cw, y, C.strand, 3); line(x, y + ch, x + cw, y + ch, C.strand, 3);
+    line(x, y + ch, x + 10, y + ch, C.fwd, 4); line(x + cw - 10, y, x + cw, y, C.rev, 4);
+  }
+  label(`Cycle ${n}: ${count} cop${count === 1 ? "y" : "ies"}`, 500, 60, C.text, 26);
+  if (t > .88) label("After 30 cycles: about 1 billion copies", 500, 400, C.glow, 20);
+}
+
+function test(t) { // step 5: the machine and the curve
+  // tube in a machine
+  const glowA = hasVirus ? .15 + .75 * seg(t, .35, .9) : .05;
+  ctx.fillStyle = "#1b3677"; ctx.beginPath(); ctx.roundRect(60, 90, 300, 270, 18); ctx.fill();
+  ctx.fillStyle = "#0b1f4b"; ctx.beginPath(); ctx.roundRect(90, 120, 240, 150, 10); ctx.fill();
+  label("qPCR machine", 210, 330, C.dim, 15);
+  for (let i = 0; i < 3; i++) {
+    const x = 140 + i * 70;
+    ctx.fillStyle = "#dbe4ff"; ctx.beginPath(); ctx.moveTo(x - 18, 140); ctx.lineTo(x + 18, 140); ctx.lineTo(x + 12, 230); ctx.quadraticCurveTo(x, 255, x - 12, 230); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = i === 1 ? `rgba(47,224,138,${glowA})` : "rgba(47,224,138,.08)";
+    ctx.beginPath(); ctx.moveTo(x - 15, 190); ctx.lineTo(x + 15, 190); ctx.lineTo(x + 11, 230); ctx.quadraticCurveTo(x, 250, x - 11, 230); ctx.closePath(); ctx.fill();
+  }
+  label("your sample", 210, 290, C.text, 14);
+  // graph
+  const gx = 450, gy = 90, gw = 470, gh = 250;
+  line(gx, gy, gx, gy + gh, C.dim, 2); line(gx, gy + gh, gx + gw, gy + gh, C.dim, 2);
+  label("cycle", gx + gw / 2, gy + gh + 34, C.dim, 14);
+  for (const c of [0, 10, 20, 30, 40]) label(String(c), gx + gw * c / 40, gy + gh + 18, C.dim, 12);
+  ctx.save(); ctx.translate(gx - 16, gy + gh / 2); ctx.rotate(-Math.PI / 2); label("light", 0, 0, C.dim, 14); ctx.restore();
+  const thr = gy + gh - gh * .2;
+  ctx.setLineDash([6, 6]); line(gx, thr, gx + gw, thr, "#ffd166", 2); ctx.setLineDash([]);
+  label("threshold", gx + gw - 4, thr - 8, "#ffd166", 12, "right");
+  const upto = 40 * seg(t, .05, .85), ct = 24;
+  ctx.strokeStyle = C.glow; ctx.lineWidth = 4; ctx.beginPath();
+  for (let c = 0; c <= upto; c += .25) {
+    const v = hasVirus ? .03 + .9 / (1 + Math.exp(-(c - ct - 2) / 1.8)) : .03 + .005 * Math.sin(c);
+    const x = gx + gw * c / 40, y = gy + gh - gh * v;
+    c === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  if (t > .85) {
+    if (hasVirus) { label("Positive", gx + 150, gy + 30, C.glow, 26, "left"); label(`crosses at cycle ${ct}`, gx + 150, gy + 54, C.text, 14, "left"); }
+    else label("Negative: no light", gx + 150, gy + 30, C.text, 26, "left");
+  }
+}
+
+function draw() {
+  const now = performance.now();
+  let t = reduce ? 1 : (now - t0) / DUR[step];
+  if (!reduce && playing && t >= 1.25 && step < STEPS.length - 1) { go(step + 1); t = 0; }
+  if (!reduce && !playing) t = Math.min(t, 1);
+  t = Math.min(t, 1);
+  ctx.clearRect(0, 0, W, H);
+  const s = Math.min(W / 1000, H / 440); ctx.save();
+  ctx.translate((W - 1000 * s) / 2, (H - 440 * s) / 2); ctx.scale(s, s);
+  if (step <= 3) scene(t); else if (step === 4) copies(t); else test(t);
+  ctx.restore();
+}
+function loop() { draw(); requestAnimationFrame(loop); }
+go(0);
+if (!reduce) requestAnimationFrame(loop);
+
+// ===================== 2. THE PROBE =====================
+const PROBE = {
+  virus: ["Light: positive", "All three match the virus: the primers copy the target, the enzyme chops the probe and the dye glows."],
+  dimer: ["No light", "The two primers stuck to each other and got copied. That short piece has no place for the probe, so the dye stays next to the quencher and stays dark."],
+  human: ["No light", "The primers don't match human DNA, so nothing is copied and the probe has nowhere to bind."],
+};
+function probeSvg(k) {
+  const s = [];
+  const L = (x1, y1, x2, y2, c, w) => s.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`);
+  const T = (x, y, txt, c, sz) => s.push(`<text x="${x}" y="${y}" fill="${c}" font-size="${sz || 13}" font-family="IBM Plex Sans, sans-serif" text-anchor="middle">${txt}</text>`);
+  const dot = (x, y, c, glow) => s.push((glow ? `<circle cx="${x}" cy="${y}" r="22" fill="#2fe08a" opacity=".25"/>` : "") + `<circle cx="${x}" cy="${y}" r="9" fill="${c}"/>`);
+  if (k === "virus") {
+    L(30, 160, 530, 160, C.strand, 5); T(280, 200, "virus target (copied DNA)", C.dim);
+    L(60, 140, 140, 140, C.fwd, 6); T(100, 128, "forward primer", C.fwd);
+    L(140, 140, 330, 140, C.fwd, 3);
+    s.push(`<ellipse cx="330" cy="132" rx="26" ry="16" fill="#fff"/>`); T(330, 136, "enzyme", "#08163a", 10);
+    L(380, 120, 470, 95, C.probe, 6); dot(480, 92, C.q); T(430, 80, "probe, chopped", C.probe);
+    dot(370, 60, C.glow, true); T(370, 30, "freed dye glows", C.glow);
+    L(430, 180, 510, 180, C.rev, 6); T(470, 218, "reverse primer", C.rev);
+  } else if (k === "dimer") {
+    L(140, 120, 300, 120, C.fwd, 6); L(260, 140, 420, 140, C.rev, 6);
+    for (let x = 268; x <= 296; x += 9) L(x, 122, x, 138, "#dbe4ff", 2);
+    T(280, 100, "primers stuck together", C.dim);
+    L(200, 200, 300, 200, C.probe, 6); dot(192, 200, "#1c6b47"); dot(308, 200, C.q);
+    T(250, 225, "probe: nowhere to bind, dye stays dark", C.probe);
+  } else {
+    L(30, 150, 530, 150, "#7d8bb0", 5); T(280, 185, "human DNA", C.dim);
+    L(90, 70, 170, 70, C.fwd, 6); L(390, 80, 470, 80, C.rev, 6); T(280, 60, "primers don't match: they float free", C.dim);
+    L(220, 105, 320, 105, C.probe, 6); dot(212, 105, "#1c6b47"); dot(328, 105, C.q);
+  }
+  return s.join("");
+}
+function showProbe(k) {
+  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === k));
+  $("probeSvg").innerHTML = probeSvg(k);
+  $("probeVerdict").textContent = PROBE[k][0];
+  $("probeVerdict").style.color = k === "virus" ? "var(--glow)" : "var(--muted)";
+  $("probeText").textContent = PROBE[k][1];
+}
+document.querySelector(".seg").onclick = (e) => { const b = e.target.closest("button"); if (b) showProbe(b.dataset.k); };
+showProbe("virus");
+
+// ===================== 3. THE DESIGNER =====================
+const EX = window.LEARN_EXAMPLES || [];
+let lastRun = null, external = null;   // external: {target, pairs, source} from a live run or a paste
+$("exButtons").innerHTML = EX.map((e, i) => `<button type="button" data-i="${i}">${esc(e.label)}</button>`).join("");
+$("exButtons").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const x = EX[+b.dataset.i]; $("genome").value = x.genome; $("target").value = x.target; counts(); };
+$("clear").onclick = () => { $("genome").value = ""; $("target").value = ""; counts(); };
+function counts() {
+  for (const [box, out] of [["genome", "gCount"], ["target", "tCount"]]) {
+    const n = PD.cleanSequence($(box).value).length;
+    $(out).textContent = n ? `${n.toLocaleString()} bases` : "";
+  }
+}
+$("genome").oninput = $("target").oninput = counts;
+function tmHint() {
+  const a = parseFloat($("anneal").value);
+  $("tmHint").textContent = isFinite(a) ? `primers aim for ${+(a + 8).toFixed(1)} °C, probe ${+(a + 15).toFixed(1)} °C` : "";
+}
+$("anneal").oninput = tmHint;
+
+const num = (id) => Number($(id).value);
+const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d);
+function bar(region, items, extra) { // items: [{start,end,cls}]
+  const len = region.end - region.start, pc = (x) => (100 * (x - region.start) / len).toFixed(2);
+  return `<div class="map"${extra || ""}><div class="gene"></div>` + items.map((o) =>
+    `<div class="${o.cls}" style="left:${pc(o.start)}%;width:${Math.max(.4, pc(o.end) - pc(o.start))}%" title="${esc(o.title || "")}"></div>`).join("") + `</div>`;
+}
+function oligoRow(name, cls, o, tm) {
+  return `<tr><td><span class="dot" style="background:var(--${cls})"></span>${name}</td>
+    <td class="seq">5'-${o.seq}-3'</td><td class="num">${o.seq.length}</td><td class="num">${tm == null ? "" : fmt(tm) + " °C"}</td>
+    <td class="num">${PD.gcPercent(o.seq)}</td><td class="num">${(o.start + 1).toLocaleString()}–${o.end.toLocaleString()}</td>
+    <td><button type="button" class="copy" data-seq="${o.seq}">Copy</button></td></tr>`;
+}
+function renderDesigns(res) {
+  const r = res.target, ds = res.designs;
+  let h = `<p class="status"><b>${ds.length} design${ds.length === 1 ? "" : "s"}</b> from ${res.possible.toLocaleString()} options · target at genome ${(r.start + 1).toLocaleString()}–${r.end.toLocaleString()} (${r.strand} strand)</p>`;
+  h += res.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join("");
+  if (!ds.length && res.possible) h += `<p class="warn">No design binds only at its own site.</p>`;
+  h += `<div class="cards">` + ds.map((d, i) => `<div class="card"><h3><span>Design ${i + 1}</span><span class="muted num" style="font-weight:400">product ${d.product_length} bp${d.tm ? `, melts at ${fmt(d.tm.product)} °C` : ""}</span></h3>` +
+    bar(r, [{start: d.product_start, end: d.product_end, cls: "prod"}, {start: d.forward.start, end: d.forward.end, cls: "o f"},
+             {start: d.probe.start, end: d.probe.end, cls: "o p"}, {start: d.reverse.start, end: d.reverse.end, cls: "o r"}]) +
+    `<div class="scroll"><table><thead><tr><th></th><th>Sequence (order as written)</th><th>nt</th><th>Tm</th><th>GC</th><th>Binds</th><th></th></tr></thead><tbody>` +
+    oligoRow("Forward", "fwd", d.forward, d.tm && d.tm.forward) + oligoRow("Reverse", "rev", d.reverse, d.tm && d.tm.reverse) +
+    oligoRow("Probe", "probe", d.probe, d.tm && d.tm.probe) + `</tbody></table></div></div>`).join("") + `</div>`;
+  $("out").innerHTML = h;
+}
+$("out").onclick = (e) => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  navigator.clipboard.writeText(b.dataset.seq).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1200); }, () => { b.textContent = "Select and copy"; });
+};
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const btn = $("run"); btn.disabled = true; btn.textContent = "Designing…";
+  $("out").innerHTML = `<p class="status muted">Checking every possible design against the whole genome…</p>`;
+  setTimeout(() => {
+    try {
+      PD.setLengths([num("pMin"), num("pMax")], [num("qMin"), num("qMax")]);
+      const genome = PD.cleanSequence($("genome").value), target = PD.cleanSequence($("target").value);
+      const res = PD.designPrimers(genome, target, num("mm"), num("xMin"), num("xMax"), 3, num("anneal"));
+      lastRun = {res, genome, target, anneal: num("anneal"), primer: [num("pMin"), num("pMax")],
+                 probe: [num("qMin"), num("qMax")], product: [num("xMin"), num("xMax")]};
+      renderDesigns(res);
+    } catch (err) {
+      lastRun = null;
+      $("out").innerHTML = `<p class="status err">${esc(err.message || err)}</p>`;
+    }
+    btn.disabled = false; btn.textContent = "Design primers";
+    renderCompare();
+  }, 30);
+};
+
+// ===================== 4. COMPARE WITH PRIMER-BLAST =====================
+const RC = PD.reverseComplement;
+const ROLES = {"forward primer": "forward", "reverse primer": "reverse", "internal oligo": "probe"};
+function addPair(pairs, role, seq) {
+  if (!pairs.length || (role === "forward" && pairs[pairs.length - 1].forward)) pairs.push({});
+  pairs[pairs.length - 1][role] = {seq: seq.toUpperCase()};
+}
+function parsePrimerBlast(text) { // a results page copied as text
+  const pairs = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const m = raw.trim().match(/^(forward primer|reverse primer|internal oligo)\s+([ACGTacgt]{10,})/i);
+    if (m) addPair(pairs, ROLES[m[1].toLowerCase()], m[2]);
+    const len = raw.trim().match(/^product length\s+(\d+)/i);
+    if (len && pairs.length) pairs[pairs.length - 1].product_length = +len[1];
+  }
+  return pairs.filter((p) => p.forward && p.reverse);
+}
+function parsePrimerBlastHtml(doc) { // a results page as returned by NCBI
+  const pairs = [];
+  for (const tr of doc.querySelectorAll("tr")) {
+    const th = tr.querySelector("th"), td = tr.querySelector("td");
+    if (!th || !td) continue;
+    const name = th.textContent.trim().toLowerCase();
+    if (ROLES[name] && /^[ACGT]+$/i.test(td.textContent.trim())) addPair(pairs, ROLES[name], td.textContent.trim());
+    else if (name === "product length" && pairs.length) pairs[pairs.length - 1].product_length = parseInt(td.textContent, 10);
+  }
+  return pairs.filter((p) => p.forward && p.reverse);
+}
+
+// Run Primer-BLAST with the same rules as our designer. Primer Tm: same salt,
+// Mg2+, dNTPs and primer amount, so its Tm = ours. Primer-BLAST always works
+// out the probe's Tm at its own fixed amounts (50 mM salt, no Mg2+, 50 nM),
+// about 8.7 C below ours (8.3-9.3 C on 2,000 random 18-30-mers), so the
+// probe goal is shifted by that much. Specificity: human genome, as before.
+const NCBI = "https://www.ncbi.nlm.nih.gov/tools/primer-blast/primertool.cgi";
+const PROBE_TM_SHIFT = 8.7;
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+function primerBlastForm(run) {
+  const a = run.anneal, c = PD.QPCR_CONDITIONS, probeOpt = a + 15 - PROBE_TM_SHIFT;
+  const f = {
+    INPUT_SEQUENCE: run.target, PRIMER_PRODUCT_MIN: run.product[0], PRIMER_PRODUCT_MAX: run.product[1], PRIMER_NUM_RETURN: 10,
+    PRIMER_MIN_SIZE: run.primer[0], PRIMER_OPT_SIZE: clamp(20, run.primer[0], run.primer[1]), PRIMER_MAX_SIZE: run.primer[1],
+    PRIMER_MIN_GC: 40, PRIMER_MAX_GC: 60, PRIMER_MIN_TM: a + 6, PRIMER_OPT_TM: a + 8, PRIMER_MAX_TM: a + 13, PRIMER_MAX_DIFF_TM: 4,
+    MONO_CATIONS: c.monovalent_mM, DIVA_CATIONS: c.divalent_mM, CON_DNTPS: c.dntp_mM, CON_ANEAL_OLIGO: c.primer_nM,
+    PICK_HYB_PROBE: "on", PRIMER_INTERNAL_OLIGO_MIN_SIZE: run.probe[0], PRIMER_INTERNAL_OLIGO_MAX_SIZE: run.probe[1],
+    PRIMER_INTERNAL_OLIGO_OPT_SIZE: clamp(24, run.probe[0], run.probe[1]),
+    PRIMER_INTERNAL_OLIGO_MIN_GC: 40, PRIMER_INTERNAL_OLIGO_MAX_GC: 60,
+    PRIMER_INTERNAL_OLIGO_MIN_TM: +(probeOpt - 5).toFixed(1), PRIMER_INTERNAL_OLIGO_OPT_TM: +probeOpt.toFixed(1), PRIMER_INTERNAL_OLIGO_MAX_TM: +(probeOpt + 5).toFixed(1),
+    SEARCH_SPECIFIC_PRIMER: "on", ORGANISM: "Homo sapiens", PRIMER_SPECIFICITY_DATABASE: "refseq_representative_genomes", CMD: "request",
+  };
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(f)) fd.append(k, String(v));
+  return fd;
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let pbBusy = false;
+async function runPrimerBlast() {
+  if (!lastRun || pbBusy) return;
+  const run = lastRun, btn = $("runPB"), status = $("pbStatus");
+  pbBusy = true; btn.disabled = true; status.textContent = "Sending to NCBI…";
+  const started = performance.now();
+  let jobUrl = null;
+  try {
+    let html = await (await fetch(NCBI, {method: "POST", body: primerBlastForm(run)})).text();
+    for (let polls = 0; polls < 45; polls++) {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const refresh = doc.querySelector('meta[http-equiv="refresh" i]');
+      if (!refresh) {
+        const pairs = parsePrimerBlastHtml(doc);
+        const secs = Math.round((performance.now() - started) / 1000);
+        if (!pairs.length) {
+          const msg = (doc.body ? doc.body.textContent : "").replace(/\s+/g, " ").match(/[^.]*(no primer|not find|error|unable)[^.]*\./i);
+          throw new Error(msg ? msg[0].trim() : "Primer-BLAST returned no primer pairs");
+        }
+        external = {target: run.target, pairs, source: "live", jobUrl};
+        status.innerHTML = `Done in ${secs} s. ${jobUrl ? `<a href="${esc(jobUrl)}">See it on NCBI</a>` : ""}`;
+        renderCompare();
+        return;
+      }
+      jobUrl = (refresh.content.match(/url=(\S+)/i) || [])[1] || jobUrl;
+      const delay = clamp(parseInt(refresh.content, 10) || 20, 10, 30);
+      for (let s = delay; s > 0; s--) {
+        status.textContent = `Primer-BLAST is running (${Math.round((performance.now() - started) / 1000)} s). It usually takes under a minute.`;
+        await wait(1000);
+      }
+      html = await (await fetch(jobUrl)).text();
+    }
+    throw new Error("Primer-BLAST took longer than 15 minutes");
+  } catch (err) {
+    const blocked = err instanceof TypeError;
+    status.innerHTML = blocked
+      ? `Couldn't reach NCBI from this page. Open the <a href="https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website_learn/#compare">public version</a> of this site, or paste results below.`
+      : `${esc(err.message || err)}${jobUrl ? ` <a href="${esc(jobUrl)}">See it on NCBI</a>` : ""}`;
+  } finally {
+    pbBusy = false; btn.disabled = !lastRun;
+  }
+}
+$("runPB").onclick = runPrimerBlast;
+
+function locate(seq, genome, region) { // genome position of an oligo inside the target region
+  const part = genome.slice(region.start, region.end);
+  let i = part.indexOf(seq); if (i < 0) i = part.indexOf(RC(seq));
+  return i < 0 ? null : {start: region.start + i, end: region.start + i + seq.length};
+}
+function renderCompare() {
+  $("runPB").disabled = !lastRun || pbBusy;
+  if (!lastRun) { $("cmpIntro").textContent = "Design primers above first."; $("cmp").innerHTML = ""; return; }
+  const {res, genome, target, anneal} = lastRun;
+  const ex = EX.find((e) => PD.cleanSequence(e.target) === target);
+  const ext = external && external.target === target ? external : null;
+  const pb = ext ? ext.pairs : ex && ex.primer_blast.length ? ex.primer_blast : null;
+  if (!pb) {
+    $("cmpIntro").textContent = "Run Primer-BLAST on this target to compare. It takes about a minute.";
+    $("cmp").innerHTML = ""; return;
+  }
+  const source = !ext ? `Saved Primer-BLAST results for this target (run with Primer-BLAST's own Tm defaults, primers 57–63 °C)`
+    : ext.source === "live" ? `Primer-BLAST run just now with these settings and the same temperature rules`
+    : `Your pasted Primer-BLAST results`;
+  const region = res.target;
+  const ourSet = new Set(res.designs.flatMap((d) => [d.forward.seq, d.reverse.seq, d.probe.seq]).flatMap((s) => [s, RC(s)]));
+  const theirSet = new Set(pb.flatMap((p) => [p.forward, p.reverse, p.probe].filter(Boolean).flatMap((o) => [o.seq, RC(o.seq)])));
+  const hitOurs = (s) => theirSet.has(s), hitTheirs = (s) => ourSet.has(s);
+  let exact = 0, shared = 0, overlap = 0;
+  res.designs.forEach((d) => { shared += [d.forward, d.reverse, d.probe].filter((o) => hitOurs(o.seq)).length; if (hitOurs(d.forward.seq) && hitOurs(d.reverse.seq)) exact++; });
+  pb.forEach((p) => { const a = locate(p.forward.seq, genome, region), b = locate(p.reverse.seq, genome, region);
+    if (a && b && res.designs.some((d) => Math.min(a.start, b.start) < d.product_end && d.product_start < Math.max(a.end, b.end))) overlap++; });
+  $("cmpIntro").textContent = `${source}: ${pb.length} pairs, beside our ${res.designs.length} design${res.designs.length === 1 ? "" : "s"}.`;
+  let h = `<p class="status">${shared ? `<b>${shared} of our oligos match Primer-BLAST exactly</b>${exact ? `, including ${exact} whole primer pair${exact === 1 ? "" : "s"}` : ""}. Exact matches are outlined.` : `<b>No exact matches.</b>`} ${overlap} of NCBI's ${pb.length} products overlap one of ours.</p>`;
+  const row = (lab, items) => `<div class="lab">${lab}</div>` + bar(region, items);
+  const items = (f, r, p, mark) => [f && {...f, cls: "o f" + (mark(f.seq) ? " hit" : "")}, p && {...p, cls: "o p" + (mark(p.seq) ? " hit" : "")}, r && {...r, cls: "o r" + (mark(r.seq) ? " hit" : "")}].filter((o) => o && o.start != null);
+  h += `<div class="panel tracks">` + res.designs.map((d, i) => row(`Ours ${i + 1}`, items(d.forward, d.reverse, d.probe, hitOurs))).join("") + `<div class="sep"></div>` +
+    pb.map((p, i) => {
+      const at = (o) => o && Object.assign({seq: o.seq}, locate(o.seq, genome, region) || {});
+      return row(`NCBI ${i + 1}`, items(at(p.forward), at(p.reverse), at(p.probe), hitTheirs));
+    }).join("") + `</div>`;
+  const tm = (seq, role) => fmt(PD.perfectTm(seq, PD.conditionsFor(role, PD.QPCR_CONDITIONS))) + " °C";
+  const cell = (o, role) => !o ? "<td></td>" : `<td class="seq">${hitTheirs(o.seq) ? `<mark>${o.seq}</mark><span class="badge">match</span>` : o.seq}<div class="muted num">${o.seq.length} nt · ${tm(o.seq, role)}</div></td>`;
+  h += `<div class="scroll" style="margin-top:16px"><table><thead><tr><th>NCBI pair</th><th>Forward</th><th>Reverse</th><th>Probe</th><th>Product</th></tr></thead><tbody>` +
+    pb.map((p, i) => `<tr><td class="num">${i + 1}</td>${cell(p.forward, "forward")}${cell(p.reverse, "reverse")}${cell(p.probe, "probe")}<td class="num">${p.product_length ? p.product_length + " bp" : ""}</td></tr>`).join("") +
+    `</tbody></table></div><p class="hint">Every Tm here is worked out by our model at qPCR amounts, so it can be compared with our designs' Tm.</p>`;
+  $("cmp").innerHTML = h;
+}
+$("usePaste").onclick = () => {
+  const p = parsePrimerBlast($("paste").value);
+  if (!p.length) { $("cmpIntro").textContent = "Couldn't find any primer pairs in the pasted text."; $("cmp").innerHTML = ""; return; }
+  if (!lastRun) { $("cmpIntro").textContent = "Design primers above first."; return; }
+  external = {target: lastRun.target, pairs: p, source: "pasted"};
+  renderCompare();
+};
+
+// open in a working state: the N gene example, designed
+tmHint();
+if (EX.length) { $("genome").value = EX[0].genome; $("target").value = EX[0].target; counts(); setTimeout(() => $("form").requestSubmit(), 200); }
+}
+</script>

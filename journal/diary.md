@@ -770,6 +770,37 @@ plain language and getting ready to present it.
   model), not just because of 3 hydrogen bonds. A GC-rich spot can still
   hold a primer despite mismatches and get copied; an AT-rich wrong spot
   just lets go. A more negative ΔG means more stable.
+- Went through how the designer (`primer_design.py`) builds primers. Tm
+  depends on the bases, not just the length: three 20-base oligos melt at
+  37 C (all A/T), 61 C (40 % GC) and 86 C (all G/C). Length is only what
+  the designer changes to hit 63 C, so the forward and reverse primers
+  often end up different lengths. The product is a short 60-150 bp piece
+  of the gene, not the whole gene, because short products copy reliably
+  every cycle.
+- Found two limits of the designer. It checks that a design binds only
+  once in the SARS-CoV-2 genome, but not in other viruses: our earlier
+  BLAST showed both our oligos and the CDC's match bat, pangolin and
+  SARS-related coronaviruses with 2 or fewer mismatches. And primers must
+  sit fully inside the target gene, while Primer-BLAST can put them just
+  outside it.
+- Added a short "How the designer works" section to the README **(#77)**.
+- Made a new website for people who don't know PCR, "How a COVID Test
+  Finds the Virus" (`website_learn/`). It has four parts: a step-by-step
+  animation (the strands come apart, primers stick at the ends of the
+  glowing target gene, the enzyme copies and chops the probe, the copies
+  double, and then a cartoon test machine with the light curve rising past
+  the threshold); how the probe works and why a positive can be trusted but
+  a negative is not proof; our designer with simpler boxes, now including
+  primer and probe length; and a comparison with NCBI Primer-BLAST that
+  outlines any exact matches. On both examples none of our 3 designs
+  matches Primer-BLAST's 10 exactly **(#78)**.
+- Made the website run Primer-BLAST by itself: one button sends the target
+  and our settings to NCBI and shows the results about a minute later. I
+  thought a website couldn't do this, but NCBI allows it from our GitHub
+  Pages address. It uses the same temperature rules as our designer, so
+  both tools now give the same primer Tm (62.98 C for the same primer).
+  Also added a tiny fake example (62 bases). On it, Primer-BLAST picked
+  exactly the same reverse primer and probe as our design 1 **(#79)**.
 - Added a list of the 17 factors the models and designer account for, and
   what they do not yet, to the README **(#75)**.
 - Wrote a 5-minute presentation script for someone who doesn't know the
@@ -785,6 +816,21 @@ plain language and getting ready to present it.
 - Test a random sample of genomes per variant from NCBI Virus (e.g. 1,000
   per strain) instead of one each (#33).
 - Practise the presentation with the live website, and time it.
+- Check designs against other viruses that could be in a swab (the four
+  common-cold coronaviruses, flu, RSV, human): reject a design if
+  `run_model` finds a product in any of them.
+- Click "Run Primer-BLAST" once on the public site to confirm it works in a
+  real browser (only tested with curl so far, #79).
+- Fix the out-of-date Section 1 comment in `primer_design.py` (#77).
+- Let primers sit partly outside the target gene, as Primer-BLAST allows.
+  Two possible fixes:
+  1. A margin setting (simple): primers may start or end up to N bases
+     outside the target, so the search area is the target plus N bases on
+     each side.
+  2. The Primer3 approach: the target becomes the stretch the product must
+     cover, and the primers are placed on either side of it.
+  Either way, change the three websites' JavaScript to match and rerun
+  `check_website_port.py`.
 - The rest of Log 16's list still stands (proposal wording, test cases for
   Versions 2 and 3, Tm at indel sites, Ct delay, CDC design ranks).
 

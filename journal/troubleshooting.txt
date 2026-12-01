@@ -225,8 +225,8 @@ TESTING AND REAL DATA
       first (12 of 12 work on every variant, from 4 of 12).
       Functions: rank_by_conservation, design_primers (other_genomes)
 
-PART 3: THE WEBSITES (website/, website_temperature/)
-=====================================================
+PART 3: THE WEBSITES (website/, website_temperature/, website_structures/, website_learn/)
+=========================================================================================
 Functions are in website/primer_design.js unless another file is named.
 Version 1 is website/ (GC only); Version 2 is website_temperature/.
 
@@ -268,6 +268,25 @@ Version 1 is website/ (GC only); Version 2 is website_temperature/.
                  (structureChecks); site_cases, SITES
                  (journal/check_website_port.py); build
                  (.github/build_pages.py)
+- #78 The websites could not change primer or probe length, and nothing
+      explained PCR to a general audience -> a new site, website_learn/,
+      with an animation, the probe, a copy of the Version 3 designer whose
+      lengths can be set (18-35, so 2 mismatches still work with k = 6),
+      and a Primer-BLAST comparison that marks exact matches. The copy is
+      checked by check_website_port.py at default lengths (51 of 51).
+      Functions: setLengths (website_learn/primer_design.js); scene,
+                 copies, test, probeSvg, renderDesigns, renderCompare,
+                 locate (website_learn/index.html); read_primer_blast
+                 (journal/make_website_learn_data.py)
+- #79 Primer-BLAST had to be run by hand and pasted -> the page sends the
+      job to NCBI itself (NCBI allows requests from the GitHub Pages
+      address) and follows its refresh link until the results are in.
+      Our salt fields were ignored at first (wrong names): NCBI's form
+      uses MONO_CATIONS, DIVA_CATIONS, CON_DNTPS, CON_ANEAL_OLIGO; then
+      its primer Tm equals ours. The probe Tm cannot be set to our
+      amounts, so the probe goal is shifted down by 8.7 C.
+      Functions: primerBlastForm, runPrimerBlast, parsePrimerBlastHtml,
+                 parsePrimerBlast (website_learn/index.html)
 
 (Not listed: the save_journal.py stdin hang, a process problem, not the
 model; see Log 13 in modification documentation.md.)

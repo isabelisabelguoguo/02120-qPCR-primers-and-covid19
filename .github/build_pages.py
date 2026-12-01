@@ -10,6 +10,8 @@
 #   _site/website/                   Version 1 (GC content only)
 #   _site/website_temperature/       Version 2 (with melting temperature)
 #   _site/website_structures/        Version 3 (+ primer dimers and hairpins)
+#   _site/website_learn/             How a COVID test works: animation, the
+#                                    probe, the designer, Primer-BLAST comparison
 #
 # The pages link to each other with their claude.ai addresses (those only
 # work inside the organization); here the links point to the public copies.
@@ -28,6 +30,7 @@ SITES = {
     "website": "https://claude.ai/artifact/XKd9SSGhpFHH1WXYemP3Bh",
     "website_temperature": "https://claude.ai/artifact/JRi6KEZtGsBqdkP5jUspZ7",
     "website_structures": "https://claude.ai/artifact/J4B9pWGJaxSc9vZeFYtKw4",
+    "website_learn": "https://claude.ai/artifact/VYRZ8JQdL7yfNfMZHJxrfr",
 }
 
 # The same skeleton claude.ai adds: charset, viewport (with the side insets
@@ -79,6 +82,8 @@ a.version:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .version p { margin: 0; color: var(--muted); font-size: 14px; }
 .go { color: var(--accent); font-weight: 600; font-size: 14px; }
 .v2 .tag, .v3 .tag { color: var(--heat); }
+a.version.learn { border: 2px solid var(--accent); }
+.learn .tag { color: var(--accent); font-weight: 500; }
 footer { font-size: 13px; color: var(--muted); }
 footer a { color: var(--accent); }
 </style>
@@ -91,6 +96,15 @@ footer a { color: var(--accent); }
       primer and a probe, and checks with our specificity model that each design makes only one
       product in the whole genome. All three versions run entirely in your browser.</p>
   </header>
+
+  <a class="version learn" href="website_learn/">
+    <span class="tag">Newest website version · start here</span>
+    <h2>How a COVID Test Finds the Virus</h2>
+    <p>An animation of primers finding the virus, why the probe makes a positive trustworthy, the designer
+      with simple settings (including primer and probe length), and a side-by-side comparison with NCBI
+      Primer-BLAST.</p>
+    <span class="go">Open the newest version →</span>
+  </a>
 
   <div class="versions">
     <a class="version v1" href="website/">

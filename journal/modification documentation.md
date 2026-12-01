@@ -986,6 +986,86 @@ for a presentation.
 plus short answers on GC content, ΔG sign, genome counts, run time, and
 how to tell the wanted product. Linked from the README.
 
+**#77. Problem:** the README did not say how the designer builds a design.
+**Fix:** new README subsection "How the designer works (Version 3)", five
+steps: `find_target`; one window per position from `choose_length` (Tm
+closest to annealing + 8 C for primers, + 15 C for the probe, 40-60 % GC);
+pairing in `possible_designs` (60-150 bp, primer Tms within 4 C, centred
+probe >= 2 C above them); ranking by `temperature_penalty`; walking down
+the ranking past overlaps, `hairpin_check`, `dimer_check` and `specific`
+until 3 designs pass. One line on how Versions 1 and 2 differ.
+Found while explaining it (not changed yet):
+- `specific` checks only the one genome given; nothing checks other
+  organisms. `compare_ncbi_blast.py` part 3c shows every CDC and designer
+  oligo matches SARS-related, bat or pangolin coronaviruses with <= 2
+  mismatches.
+- `choose_length` stops at the target's edges (`start < region_start or
+  end > region_end`), so no oligo can extend outside the target. Primer-BLAST
+  allows this with a whole-genome template and primer ranges; our N-gene
+  comparison gave it only the N gene, so that comparison was still fair.
+- The Section 1 comment in `primer_design.py` still says lengths are chosen
+  by GC closest to 50 %; since version 4 that is only true with
+  `annealing_c=None`.
+
+**#78. Problem:** no page explains PCR and the probe to a general audience,
+the websites can't change primer or probe length, and the Primer-BLAST
+comparison only exists as a Python script.
+**Fix:** new site `website_learn/` (claude.ai artifact
+VYRZ8JQdL7yfNfMZHJxrfr; added to `.github/build_pages.py` and the home
+page):
+- Section 1: canvas animation in six steps (95 C denaturation, 55 C
+  annealing with one mismatched primer falling off and the target glowing,
+  72 C extension that cleaves the probe, doubling to 64 copies, a qPCR
+  machine and amplification curve with a threshold, with a toggle for a
+  sample without virus). Respects prefers-reduced-motion.
+- Section 2: probe diagram for three tubes (virus, primer dimer, human DNA
+  only), with why a positive needs three matches and what a negative
+  cannot rule out (mutations at the binding sites, too little virus).
+- Section 3: the Version 3 designer. `website_learn/primer_design.js` is a
+  copy of `website_structures/primer_design.js` with `PRIMER_LENGTH` and
+  `PROBE_LENGTH` made settable by `setLengths()` (18-35 bases; 18 keeps the
+  2-mismatch limit with k = 6). Salt and oligo amounts stay at
+  `QPCR_CONDITIONS`.
+- Section 4: Primer-BLAST comparison. `journal/make_website_learn_data.py`
+  writes `example_data.js` with the reference N gene and the Omicron BA.1
+  spike gene, each with its 10 saved Primer-BLAST pairs
+  (`primer_blast_n_gene_design.txt`, `primer_blast_omicron_spike.txt`).
+  Pasted Primer-BLAST result pages are parsed too. Oligos are matched by
+  exact sequence on either strand, outlined on a shared gene map and
+  marked in the table; overlapping products are counted.
+- Result: with default settings, and with 52 C annealing (so primers aim at
+  Primer-BLAST's 60 C), none of our 3 designs shares an oligo with
+  Primer-BLAST's 10 on either example.
+- `check_website_port.py` now also checks `website_learn/primer_design.js`
+  at default lengths.
+
+**#79. Problem:** the Primer-BLAST comparison only had saved results for
+two targets; anything else had to be run on NCBI by hand and pasted.
+**Fix:** "Run Primer-BLAST with these settings" button in
+`website_learn/`. NCBI's `primertool.cgi` returns
+`Access-Control-Allow-Origin` for the GitHub Pages origin, so the page
+POSTs the form, follows the `<meta http-equiv="Refresh">` job URL every
+10-30 s (NCBI's own interval, 20 s), and parses the result tables
+(`parsePrimerBlastHtml`). Inside the claude.ai sandbox the request is
+blocked; the page then links to the public copy and keeps the paste box.
+Fields sent: the target as `INPUT_SEQUENCE`; product, primer and probe
+length ranges from the form; GC 40-60 % for primers and probe; primer Tm
+annealing + 6 / + 8 / + 13 C, `PRIMER_MAX_DIFF_TM` 4; qPCR amounts as
+`MONO_CATIONS` 50, `DIVA_CATIONS` 3, `CON_DNTPS` 0.8, `CON_ANEAL_OLIGO`
+500 (`PRIMER_SALT_*`/`PRIMER_DNA_CONC` are ignored by the form). With
+these, Primer-BLAST's primer Tm equals `perfect_tm` (62.98 vs 62.98 C,
+62.95 vs 62.95 C). The probe's Tm is always computed at Primer-BLAST's
+fixed 50 mM salt, no Mg2+, 50 nM, which is 8.3-9.3 C (median 8.7) below
+ours on 2,000 random 18-30-mers with 40-60 % GC, so the probe goal sent
+is annealing + 15 - 8.7 C (+-5). Specificity against the human genome
+(refseq_representative_genomes), 10 pairs. The table now shows every Tm
+from our own `perfectTm` at qPCR amounts.
+Also: a third example, a 62-base fake genome that is its own target
+(`FAKE` in `make_website_learn_data.py`, the shortest random sequence found
+that gives a design). Live Primer-BLAST on it (about 40 s): pair 2 shares
+the reverse primer GCCAGCAAAAATGTTGGGG and the probe
+CGGTTCGGCAGGCGAGGTTAAT with our design 1.
+
 ---
 
 ## Still open (known limits after version 4)
@@ -1001,6 +1081,9 @@ how to tell the wanted product. Linked from the README.
 - Variants checked with one isolate each (#33).
 - The designer does not check runs of one base, AT stretches or a 3' GC
   clamp (#75).
+- The designer does not check designs against other organisms (other
+  coronaviruses, flu, RSV, human), and its primers cannot extend outside
+  the target gene (#77).
 - Alpha (B.1.1.7): the first file was Beta (#42); a real Alpha genome was added
   in #73 (OL461702.1).
 - Severity still does not change "binds"; only a HIGH 3' risk changes the

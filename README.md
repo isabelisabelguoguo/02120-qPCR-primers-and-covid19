@@ -8,6 +8,13 @@
 
 **https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/**
 
+- **Newest website version:** [How a COVID Test Finds the Virus](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website_learn/):
+  for a general audience. An animation of PCR, how the probe works, the
+  Version 3 designer with simple settings (including primer and probe
+  length), and a comparison with NCBI Primer-BLAST that marks exact matches.
+  One button runs Primer-BLAST live on NCBI with the same settings and
+  temperature rules (about a minute). Examples: the N gene, the Omicron
+  spike gene, and a 62-base fake genome.
 - [Version 1](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website/):
   designs primers on GC content only.
 - [Version 2](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website_temperature/):
@@ -15,9 +22,26 @@
 - [Version 3](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website_structures/):
   adds primer-dimer and hairpin checks and user-set reaction conditions.
 
-All three run in the browser. They are published from `website/`,
-`website_temperature/` and `website_structures/` by
+All four run in the browser. They are published from `website/`,
+`website_temperature/`, `website_structures/` and `website_learn/` by
 `.github/workflows/pages.yml` on every push.
+
+### How the designer works (Version 3)
+
+1. Find the target gene in the genome (either strand).
+2. At every position in the gene, pick one forward primer, one reverse
+   primer (18-24 bases) and one probe (18-30 bases): the length whose Tm is
+   closest to 63 C for primers or 70 C for the probe (with the default 55 C
+   annealing step), with 40-60 % GC.
+3. Pair forward and reverse primers into 60-150 bp products (Tms within
+   4 C) and put the probe nearest the middle (at least 2 C above the primers).
+4. Rank every design: closest to the target Tms and shortest product first.
+5. Go down the ranking, skipping designs that overlap an earlier pick, form
+   hairpins or primer dimers, or bind anywhere else in the genome. Keep the
+   first 3.
+
+Version 1 picks lengths by GC (closest to 50 %) instead of Tm; Version 2
+skips the hairpin and dimer checks.
 
 ## Scientific question
 
