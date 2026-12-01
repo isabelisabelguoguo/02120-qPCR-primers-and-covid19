@@ -78,11 +78,12 @@ Besides whether the bases pair:
 **Not accounted for yet:** runs of one base, AT stretches and a 3' GC clamp;
 Tm at insertion/deletion sites and for two side-by-side mismatches; folding
 of the virus RNA at the binding site; a predicted Ct or copying efficiency;
-more than one genome per variant.
+more than one genome per variant. 
 
 ## Demo Script
 
-[`journal/presentation_script.md`](journal/presentation_script.md).
+journal/presentation_script.md
+(journal/presentation_script.md).
 
 ## Data
 see data folder
