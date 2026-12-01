@@ -43,6 +43,48 @@ targets survive.
 - Nearest-neighbor melting temperatures compared against Primer3 at matched
   salt and oligo concentrations.
 
+## What the models account for
+
+Besides whether the bases pair:
+
+**Where and how a primer binds (first model, `first_model_factor_specificity.py`)**
+1. Distance of each mismatch from the primer's 3' end
+2. Mismatch severity (which base faces which: severe or mild)
+3. Specificity: exactly one product, no stray products elsewhere in the
+   genome (and none in the human genome, checked with Primer-BLAST)
+4. Product length: primers must face each other 20-1000 bases apart
+5. Probe binding inside the product (otherwise "no signal")
+6. Small insertions/deletions (a 1-base gap in the primer's 5' half)
+7. Missing data: sites touching N bases are "not assessable"
+8. Degenerate bases (Y = C or T, R = A or G, N = any, ...)
+
+**Temperature and structure (second model, `second_model_annealing_temp.py`)**
+
+9. Melting temperature (Tm), nearest-neighbor model, matches Primer3 to 0.01 C
+10. Annealing temperature: fraction of each oligo bound, and how much a
+    mismatch lowers the Tm
+11. Reaction conditions: salt, Mg2+, dNTPs and oligo concentrations (user-set)
+12. qPCR temperature rules: primer Tm 6-13 C above annealing, primers within
+    4 C of each other, probe 2 C above the primers
+13. Primer dimers (fail below -9 kcal/mol)
+14. Hairpins (fail below -3 kcal/mol, or -2 with a primer's 3' end in the stem)
+
+**Primer designer only (`primer_design.py` and the websites)**
+
+15. GC content 40-60 %
+16. Primer length 18-24 bases
+17. Conservation: designs that match every given variant genome rank first
+
+**Not accounted for yet:** runs of one base, AT stretches and a 3' GC clamp;
+Tm at insertion/deletion sites and for two side-by-side mismatches; folding
+of the virus RNA at the binding site; a predicted Ct or copying efficiency;
+more than one genome per variant.
+
+## Presentation
+
+A 5-minute script for a general audience, with short answers to likely
+questions: [`journal/presentation_script.md`](journal/presentation_script.md).
+
 ## Data
 see data folder
 ## Running it

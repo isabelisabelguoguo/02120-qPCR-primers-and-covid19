@@ -678,7 +678,7 @@ side-by-side run with CDC N1 (details at the end of
 
 ## Log 16 · 2026-11-20 · Hairpins, Version 3, and primers that work on every variant
 
-**Commit:** filled in at the next update
+**Commit:** `0393054`
 
 ### What I did
 - Made the primer-dimer check closer to Primer3: a mismatch just past either
@@ -740,6 +740,53 @@ side-by-side run with CDC N1 (details at the end of
   probe's Ct delay (#45).
 - Report where each CDC design ranks (#52); clear error for non-DNA letters
   in `primer_design.py`.
+
+---
+
+## Log 17 · 2026-12-01 · Explaining the project, and a presentation script
+
+**Commit:** filled in at the next update
+
+The models did not change. This session was about explaining the project in
+plain language and getting ready to present it.
+
+### What I did
+- Went over the first model's input (a primer pair, an optional probe, a
+  genome, and the mismatch allowance) and its four product verdicts:
+  product, at risk, no signal, not assessable. The assay as a whole gets the
+  best of its products' verdicts, or "no product". When there are several
+  matches, every site and every facing pair is listed (forward x forward
+  too), so a stray product shows in the list but not in the assay verdict.
+  The way to tell the product I want: forward x reverse, at the published
+  position and length, with the probe inside, as `cdc_reference_check.py`
+  checks.
+- Counted our genomes: five, one per strain (reference, Alpha, Beta, Delta,
+  Omicron). About 9 million are on NCBI. I timed the first model: 0.15 s on
+  a whole genome, 0.01 s on the N gene, so all 9 million would take about 16
+  days on one core (plus ~270 GB to download); a sample of 1,000 per strain
+  would take minutes.
+- Learned why GC content matters: G-C pairs hold much more strongly, mostly
+  because they stack more strongly on their neighbours (the nearest-neighbor
+  model), not just because of 3 hydrogen bonds. A GC-rich spot can still
+  hold a primer despite mismatches and get copied; an AT-rich wrong spot
+  just lets go. A more negative ΔG means more stable.
+- Added a list of the 17 factors the models and designer account for, and
+  what they do not yet, to the README **(#75)**.
+- Wrote a 5-minute presentation script for someone who doesn't know the
+  project, with short answers to likely questions
+  (`journal/presentation_script.md`) **(#76)**.
+
+### Things to work on for next time
+- **Main goal: Version 4 of the website**, ranking designs that match every
+  variant first (from Log 16).
+- Add simple sequence rules to the designer: no more than 4 of the same base
+  in a row, and a 3' GC clamp (1-2 G/C at the end, at most 3 G/C in the
+  last 5 bases).
+- Test a random sample of genomes per variant from NCBI Virus (e.g. 1,000
+  per strain) instead of one each (#33).
+- Practise the presentation with the live website, and time it.
+- The rest of Log 16's list still stands (proposal wording, test cases for
+  Versions 2 and 3, Tm at indel sites, Ct delay, CDC design ranks).
 
 ---
 

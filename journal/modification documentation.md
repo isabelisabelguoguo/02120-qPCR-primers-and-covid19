@@ -894,7 +894,7 @@ higher in V2's list than in V1's (e.g. 187 vs 9,507).
 
 ## Log 16 · 2026-11-20 · Hairpins, Version 3, and primers that work on every variant
 
-**Commit:** filled in at the next update
+**Commit:** `0393054`
 
 **#71. Problem:** dimer energies were 2.2 kcal/mol weaker than Primer3's on
 average, and hairpins were not modelled.
@@ -957,6 +957,37 @@ covered by tests.
 
 ---
 
+## Log 17 · 2026-12-01 · Explaining the project, and a presentation script
+
+**Commit:** filled in at the next update
+
+No model change. Questions answered from the code: `run_model` input and
+return keys; `product_status` (four statuses) and `assay_outcome`
+(`STATUS_ORDER`, best status wins, else "no product"); `pair_into_products`
+pairs every '+' site with every downstream '-' site regardless of primer
+name, so multiple matches give multiple products and the assay verdict
+hides the extra ones. Timing of `run_model` with CDC N1 + probe on
+NC_045512.2: 0.150 s per whole genome, 0.0105 s on the N gene (bases
+28274-29533), i.e. ~16 days / ~26 h for 9 million genomes on one core.
+
+**#75. Problem:** the README did not say which factors the models account
+for.
+**Fix:** new README section "What the models account for": 8 first-model
+factors, 6 second-model factors, 3 designer-only factors (GC 40-60 %,
+length 18-24, conservation), and what is not accounted for yet (runs of one
+base, AT stretches and a 3' GC clamp, which `primer_design.py` does not
+check; Tm at indel and tandem-mismatch sites; RNA folding; Ct; one genome
+per variant).
+
+**#76. Problem:** no plain-language explanation of the project and results
+for a presentation.
+**Fix:** `journal/presentation_script.md`: a ~700-word, 5-minute script
+(question, how PCR works, the model, results from #70 and #73-#74, limits)
+plus short answers on GC content, ΔG sign, genome counts, run time, and
+how to tell the wanted product. Linked from the README.
+
+---
+
 ## Still open (known limits after version 4)
 - Near-miss and small-gap searches need an exact 6-base stretch (#15, #40).
 - Near-miss limits (#16, #17) were tuned on random sequence, not real genomes
@@ -968,6 +999,8 @@ covered by tests.
 - The k-mer index is rebuilt on every run; the test suite takes ~10 s.
 - The mismatch allowance can only be changed in the code.
 - Variants checked with one isolate each (#33).
+- The designer does not check runs of one base, AT stretches or a 3' GC
+  clamp (#75).
 - Alpha (B.1.1.7): the first file was Beta (#42); a real Alpha genome was added
   in #73 (OL461702.1).
 - Severity still does not change "binds"; only a HIGH 3' risk changes the
