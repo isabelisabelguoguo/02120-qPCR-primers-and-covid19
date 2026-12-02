@@ -49,6 +49,49 @@ Do qPCR primer sets designed early in the pandemic still match the genomes of
 Alpha, Delta, and Omicron? Which targets keep matching, which acquire
 mismatches, and where in the primer do those mismatches fall?
 
+## Results
+
+We checked the CDC's three N-gene assays (N1, N2, N3: forward primer,
+reverse primer and probe each), published in early 2020, against one genome
+each of Alpha, Beta, Delta and Omicron BA.1 (`journal/variant_check.py`,
+mismatch allowance 2).
+
+**Do the early primers still match?** Yes. All three assays still make
+exactly one product of the original size on every variant (N1 72 bp, N2
+67 bp, N3 72 bp), and every primer still matches perfectly.
+
+**Which targets keep matching, and which gain mismatches?**
+
+| Assay | Alpha | Beta | Delta | Omicron BA.1 |
+|---|---|---|---|---|
+| N1 | match | match | match | 1 mismatch in the probe |
+| N2 | match | match | match | match |
+| N3 | match | match | match | match |
+
+Only one of the 45 checks (9 oligos × 5 genomes, the original included)
+has a mismatch: the N1 probe on Omicron.
+
+**Where does the mismatch fall?** In the probe, not a primer: Omicron's
+C28311T change sits at base 3 from the probe's 5' end, 22 bases from its
+3' end, so the first model gives it no 3'-end risk. The second model shows
+it lowers the probe's melting temperature from 71.2 to 64.3 C (-6.8 C).
+That is still about 9 C above the 55 C annealing step, so the probe stays
+bound and the assay still lights up, though the signal may come a little
+later.
+
+**Checks on these results:** NCBI BLAST finds the same binding sites and the
+same mismatch counts (36 of 36). The first file labelled "Alpha" turned out
+to be Beta (#42), so a real Alpha genome was added (#73).
+
+**Why it matters for new designs:** the CDC chose stretches of the N gene
+that stayed the same across variants. Primers our designer picks from one
+genome can land on a variant's mutations: on the N gene, only 4 of 12
+Version 3 designs worked on all variants, against 3 of 3 for the CDC.
+Ranking designs that match every variant first fixed this (12 of 12, #74).
+
+**Limits:** one genome per variant, and mismatches are judged by our
+models, not by a lab test.
+
 ## What the program will do
 
 Given a primer pair and a genome, predict every PCR product the pair would

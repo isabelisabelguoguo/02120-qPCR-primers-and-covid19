@@ -745,7 +745,7 @@ side-by-side run with CDC N1 (details at the end of
 
 ## Log 17 · 2026-12-01 · Explaining the project, and a presentation script
 
-**Commit:** filled in at the next update
+**Commit:** `3f45860`
 
 The models did not change. This session was about explaining the project in
 plain language and getting ready to present it.
@@ -833,6 +833,29 @@ plain language and getting ready to present it.
   `check_website_port.py`.
 - The rest of Log 16's list still stands (proposal wording, test cases for
   Versions 2 and 3, Tm at indel sites, Ct delay, CDC design ranks).
+
+
+---
+
+## Log 18 · 2026-12-01 · Which NCBI design is closest to ours
+
+**Commit:** filled in at the next update
+
+### What I did
+- Noticed Primer-BLAST gives 4 pairs for the 62-base fake sequence but our
+  page shows 1. Both find about the same number (ours: 5 possible), but our
+  designer keeps only designs whose products don't overlap, and in 62
+  bases they all overlap.
+- Added a "Closest of ours" column to the Primer-BLAST comparison: for each
+  NCBI pair, the nearest of our designs and how many bases its forward
+  primer, reverse primer and probe are shifted. The closest pair overall
+  is named at the top. N gene: NCBI pair 1 is closest to our design 1
+  (forward 63 bases off, reverse 13, probe 11) **(#80)**.
+- Added a Results section to the README, right after the scientific
+  question, answering it from our first model: the CDC N1, N2 and N3
+  primers still match Alpha, Beta, Delta and Omicron; the only mismatch is
+  in the N1 probe on Omicron, near its 5' end, which lowers its Tm by
+  6.8 C but still leaves it bound **(#81)**.
 
 ---
 

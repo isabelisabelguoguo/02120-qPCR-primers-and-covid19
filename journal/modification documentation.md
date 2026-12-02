@@ -959,7 +959,7 @@ covered by tests.
 
 ## Log 17 · 2026-12-01 · Explaining the project, and a presentation script
 
-**Commit:** filled in at the next update
+**Commit:** `3f45860`
 
 No model change. Questions answered from the code: `run_model` input and
 return keys; `product_status` (four statuses) and `assay_outcome`
@@ -1065,6 +1065,40 @@ Also: a third example, a 62-base fake genome that is its own target
 that gives a design). Live Primer-BLAST on it (about 40 s): pair 2 shares
 the reverse primer GCCAGCAAAAATGTTGGGG and the probe
 CGGTTCGGCAGGCGAGGTTAAT with our design 1.
+
+
+---
+
+## Log 18 · 2026-12-01 · Which NCBI design is closest to ours
+
+**Commit:** filled in at the next update
+
+Fake example: `design_primers` gives 5 possible designs, 1 kept; the other
+4 are skipped by the no-overlap rule (every product in 62 bases overlaps).
+Primer-BLAST, which has no such rule, returns 4 pairs.
+
+**#80. Problem:** the comparison only marked exact matches, so it did not
+show which NCBI pair is nearest to which of our designs.
+**Fix:** `renderCompare` (`website_learn/index.html`) places each NCBI
+oligo with `locate` and, for each NCBI pair, picks our design with the
+smallest |forward start difference| + |reverse 5' end (product end)
+difference| + |probe start difference|. New table column "Closest of ours"
+(design, and "N bases off" or "same place" per oligo); the overall closest
+pair gets a "closest" badge and is named in the summary line. Checked in
+Python on the examples: N gene, NCBI pair 1 vs our design 1 (forward 63,
+reverse 13, probe 11 bases); Omicron spike, NCBI pair 5 vs our design 2
+(29, 26, 26).
+
+**#81. Problem:** the README asked the scientific question but did not
+answer it.
+**Fix:** new README section "Results" after "Scientific question". Numbers
+from a fresh run of `variant_check.py` (allowance 2: N1-N3 give one
+product of 72/67/72 bp on reference, Alpha OL461702.1, Beta, Delta and
+Omicron; the only mismatch is 1 in the N1 probe on Omicron) and from
+earlier logs: C28311T at probe base 3 from 5' (#37), Tm 71.2 -> 64.3 C
+(Log 9), BLAST agreement 36 of 36 (#73), Alpha file mix-up (#42), designer
+designs on all variants 4 of 12 vs 12 of 12 with conservation ranking
+(#73, #74).
 
 ---
 

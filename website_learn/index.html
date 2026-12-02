@@ -709,7 +709,22 @@ function renderCompare() {
   pb.forEach((p) => { const a = locate(p.forward.seq, genome, region), b = locate(p.reverse.seq, genome, region);
     if (a && b && res.designs.some((d) => Math.min(a.start, b.start) < d.product_end && d.product_start < Math.max(a.end, b.end))) overlap++; });
   $("cmpIntro").textContent = `${source}: ${pb.length} pairs, beside our ${res.designs.length} design${res.designs.length === 1 ? "" : "s"}.`;
-  let h = `<p class="status">${shared ? `<b>${shared} of our oligos match Primer-BLAST exactly</b>${exact ? `, including ${exact} whole primer pair${exact === 1 ? "" : "s"}` : ""}. Exact matches are outlined.` : `<b>No exact matches.</b>`} ${overlap} of NCBI's ${pb.length} products overlap one of ours.</p>`;
+  // closest of our designs to each NCBI pair: how many bases each oligo is shifted
+  // (forward: its start; reverse: its 5' end, the product's end; probe: its start)
+  const shift = (a, b) => a === b ? "same place" : `${Math.abs(a - b)} base${Math.abs(a - b) === 1 ? "" : "s"} off`;
+  const closest = pb.map((p) => {
+    const f = locate(p.forward.seq, genome, region), r = locate(p.reverse.seq, genome, region), q = p.probe && locate(p.probe.seq, genome, region);
+    if (!f || !r || !res.designs.length) return null;
+    let best = null;
+    res.designs.forEach((d, i) => {
+      const fd = Math.abs(f.start - d.forward.start), rd = Math.abs(r.end - d.reverse.end), qd = q ? Math.abs(q.start - d.probe.start) : 0;
+      if (!best || fd + rd + qd < best.total) best = {i, total: fd + rd + qd, f: [f.start, d.forward.start], r: [r.end, d.reverse.end], q: q && [q.start, d.probe.start]};
+    });
+    return best;
+  });
+  const top = closest.reduce((b, c, j) => c && (b === null || c.total < closest[b].total) ? j : b, null);
+  const describe = (c) => `forward ${shift(...c.f)}, reverse ${shift(...c.r)}${c.q ? `, probe ${shift(...c.q)}` : ""}`;
+  let h = `<p class="status">${shared ? `<b>${shared} of our oligos match Primer-BLAST exactly</b>${exact ? `, including ${exact} whole primer pair${exact === 1 ? "" : "s"}` : ""}. Exact matches are outlined.` : `<b>No exact matches.</b>`} ${overlap} of NCBI's ${pb.length} products overlap one of ours.${top !== null ? ` Closest: <b>NCBI pair ${top + 1}</b> and <b>our design ${closest[top].i + 1}</b> (${describe(closest[top])}).` : ""}</p>`;
   const row = (lab, items) => `<div class="lab">${lab}</div>` + bar(region, items);
   const items = (f, r, p, mark) => [f && {...f, cls: "o f" + (mark(f.seq) ? " hit" : "")}, p && {...p, cls: "o p" + (mark(p.seq) ? " hit" : "")}, r && {...r, cls: "o r" + (mark(r.seq) ? " hit" : "")}].filter((o) => o && o.start != null);
   h += `<div class="panel tracks">` + res.designs.map((d, i) => row(`Ours ${i + 1}`, items(d.forward, d.reverse, d.probe, hitOurs))).join("") + `<div class="sep"></div>` +
@@ -719,9 +734,10 @@ function renderCompare() {
     }).join("") + `</div>`;
   const tm = (seq, role) => fmt(PD.perfectTm(seq, PD.conditionsFor(role, PD.QPCR_CONDITIONS))) + " °C";
   const cell = (o, role) => !o ? "<td></td>" : `<td class="seq">${hitTheirs(o.seq) ? `<mark>${o.seq}</mark><span class="badge">match</span>` : o.seq}<div class="muted num">${o.seq.length} nt · ${tm(o.seq, role)}</div></td>`;
-  h += `<div class="scroll" style="margin-top:16px"><table><thead><tr><th>NCBI pair</th><th>Forward</th><th>Reverse</th><th>Probe</th><th>Product</th></tr></thead><tbody>` +
-    pb.map((p, i) => `<tr><td class="num">${i + 1}</td>${cell(p.forward, "forward")}${cell(p.reverse, "reverse")}${cell(p.probe, "probe")}<td class="num">${p.product_length ? p.product_length + " bp" : ""}</td></tr>`).join("") +
-    `</tbody></table></div><p class="hint">Every Tm here is worked out by our model at qPCR amounts, so it can be compared with our designs' Tm.</p>`;
+  h += `<div class="scroll" style="margin-top:16px"><table><thead><tr><th>NCBI pair</th><th>Forward</th><th>Reverse</th><th>Probe</th><th>Product</th><th>Closest of ours</th></tr></thead><tbody>` +
+    pb.map((p, i) => `<tr><td class="num">${i + 1}</td>${cell(p.forward, "forward")}${cell(p.reverse, "reverse")}${cell(p.probe, "probe")}<td class="num">${p.product_length ? p.product_length + " bp" : ""}</td>` +
+      `<td>${closest[i] ? `Design ${closest[i].i + 1}${i === top ? `<span class="badge">closest</span>` : ""}<div class="muted">${describe(closest[i])}</div>` : `<span class="muted">not in this target</span>`}</td></tr>`).join("") +
+    `</tbody></table></div><p class="hint">Every Tm here is worked out by our model at qPCR amounts, so it can be compared with our designs' Tm. "Bases off" is how far NCBI's primer or probe sits from ours along the gene.</p>`;
   $("cmp").innerHTML = h;
 }
 $("usePaste").onclick = () => {
