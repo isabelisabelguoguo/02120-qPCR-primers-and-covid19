@@ -856,6 +856,21 @@ plain language and getting ready to present it.
   primers still match Alpha, Beta, Delta and Omicron; the only mismatch is
   in the N1 probe on Omicron, near its 5' end, which lowers its Tm by
   6.8 C but still leaves it bound **(#81)**.
+- Looked up when our variant genomes were collected (GenBank): Beta
+  22 Mar 2021, Delta 27 Apr 2021, Alpha 17 May 2021, Omicron 24 Nov 2021,
+  so about 14 to 22 months after the CDC primers (January 2020). Added one
+  sentence on this to the README Results, and took out the note about the
+  Alpha file mix-up, which is for my journal, not for readers **(#81)**.
+- Turned the README's "Why it matters for new designs" into a comparison
+  table: how our designer differs from the CDC's primers and from NCBI
+  Primer-BLAST **(#81)**.
+- Rewrote the README's "What we built" as a short list of the two models,
+  the designer and the websites, and filled out "Checks": the fake
+  examples with known answers, the real CDC primers, and the agreement
+  with NCBI and Primer3 **(#81)**.
+- Split the README in two with a break: above it, just the newest website
+  and simple steps for using it; below it, the write-up for my professor.
+  The older versions and designer steps moved below the break **(#81)**.
 
 ---
 

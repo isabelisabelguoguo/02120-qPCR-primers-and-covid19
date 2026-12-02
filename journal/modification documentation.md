@@ -1099,6 +1099,33 @@ earlier logs: C28311T at probe base 3 from 5' (#37), Tm 71.2 -> 64.3 C
 (Log 9), BLAST agreement 36 of 36 (#73), Alpha file mix-up (#42), designer
 designs on all variants 4 of 12 vs 12 of 12 with conservation ranking
 (#73, #74).
+Then: one sentence on collection dates (GenBank /collection_date via
+efetch: MZ068155.1 2021-03-22, MZ555945.1 2021-04-27, OL461702.1
+2021-05-17, OL672836.1 2021-11-24; NC_045512.2 Dec-2019), about 14-22
+months after the CDC primers (January 2020, release date from memory, not
+yet sourced); the Alpha mix-up note (#42) removed from the README.
+Then: "Why it matters for new designs" replaced by "How our designer
+differs from the CDC's primers and NCBI Primer-BLAST": a table (how
+chosen, Tm, probe, off-target check, hairpins/dimers, variants, works on
+all variants) from #63 (Tm within 0.005 C), #64 (CDC probes ~10 C above
+primers), #70 (NCBI spike: 6 of 10 probes < primers + 2 C, 10 of 10 work
+on all four genomes), #73/#74 (4 of 12, 12 of 12), and #77 (no check of
+other organisms).
+README heading "What the program will do" renamed "What we built based on
+these findings", and its proposal-era paragraph replaced by a four-item
+list (first model, second model, designer, websites), each tied to a
+result. "Checks" expanded into fake examples with known answers (hand-
+planted sites; the five designer cases; the 62-base fake on live
+Primer-BLAST), real examples (CDC N1-N3 sizes, BLAST 36 of 36), Primer3 /
+Primer-BLAST agreement (Tm 0.01 / 0.005 C; Primer-BLAST's 10 N gene
+designs all in our list, #63) and code checks (the three test suites
+pass, rerun today; check_website_port.py).
+A break (two rules around one italic line) now separates the website part
+of the README from the write-up, just before "Scientific question".
+README top rewritten: "Website" is now one link (website_learn) and a
+standalone five-step "How to use it" with three "Good to know" notes. The
+version list, publishing note and "How the designer works" moved below
+the break, into "What we built" as "Website versions".
 
 ---
 
