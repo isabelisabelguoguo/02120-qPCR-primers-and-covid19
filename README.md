@@ -8,8 +8,9 @@
 
 ### [How a COVID Test Finds the Virus](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website_learn/)
 
-A free web page that designs the short pieces of DNA a COVID test uses to
-find the virus (two **primers** and a **probe**), and shows how the test
+A free web page that designs the short pieces of DNA (two **primers** and,
+if you want one, a **probe**) that a qPCR test uses to detect one gene, in
+any genome you give it. The examples use SARS-CoV-2, and the page also shows how a COVID test
 works. It runs in your browser; there is nothing to install.
 
 **How to use it**
@@ -22,9 +23,12 @@ works. It runs in your browser; there is nothing to install.
    own: the whole genome in the left box and the gene you want to detect
    in the right box.
 3. **Keep the settings, or change them.** The starting values match a
-   standard COVID test, so you can leave them as they are.
+   standard COVID test, so you can leave them as they are. The probe is
+   optional: untick **Design a probe** to get primers only, for a test
+   that uses a glowing dye such as SYBR Green instead of a probe, or for
+   plain PCR.
 4. **Click Design primers.** After a few seconds you get up to 3 designs.
-   Each shows where the primers and probe sit on the gene, their sequences
+   Each shows where the primers (and probe) sit on the gene, their sequences
    (ready to order, written 5' to 3'), and a Copy button for each.
 5. **Compare with NCBI (optional).** At the bottom, click **Run
    Primer-BLAST with these settings**. About a minute later, the
@@ -36,6 +40,9 @@ works. It runs in your browser; there is nothing to install.
 
 - Every design is checked to make just one product in the genome you
   pasted. It is not checked against other viruses.
+- Without a probe, the dye also lights up on stray products such as
+  primers stuck to each other, so a melt curve after the run is needed to
+  check there is one clean product.
 - No designs? Try a wider product length, or a different part of the gene.
 - These are computer predictions; a real test would still need lab checks.
 
@@ -43,8 +50,7 @@ works. It runs in your browser; there is nothing to install.
 
 ---
 
-*The rest of this page is the project write-up: the scientific question,
-our results, and how we checked them.*
+*Read more*
 
 ---
 
@@ -137,7 +143,7 @@ All run in the browser and are published from `website/`,
 ([home page](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/)).
 
 - [How a COVID Test Finds the Virus](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website_learn/) (newest): Version 3 with simple
-  settings, the explainer and live Primer-BLAST.
+  settings, an optional probe, the explainer and live Primer-BLAST.
 - [Version 1](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website/):
   designs primers on GC content only.
 - [Version 2](https://isabelisabelguoguo.github.io/02120-qPCR-primers-and-covid19/website_temperature/):
@@ -154,6 +160,8 @@ All run in the browser and are published from `website/`,
    annealing step), with 40-60 % GC.
 3. Pair forward and reverse primers into 60-150 bp products (Tms within
    4 C) and put the probe nearest the middle (at least 2 C above the primers).
+   The probe can be turned off (primers only); then nothing has to fit
+   between the primers and products can be as short as 36 bp.
 4. Rank every design: closest to the target Tms and shortest product first.
 5. Go down the ranking, skipping designs that overlap an earlier pick, form
    hairpins or primer dimers, or bind anywhere else in the genome. Keep the

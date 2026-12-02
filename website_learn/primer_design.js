@@ -4,8 +4,10 @@
 // 02-120 project: Do early SARS-CoV-2 qPCR primers still match later variants?
 //
 // Copy of Version 3 (website_structures/primer_design.js) for website_learn/,
-// with one addition: setLengths() lets the page change the primer and probe
-// length ranges (default 18-24 and 18-30, exactly as in Python).
+// with two additions: setLengths() lets the page change the primer and probe
+// length ranges (default 18-24 and 18-30, exactly as in Python), and
+// designPrimers(..., withProbe) can leave the probe out (Python's
+// with_probe, primer_design.py version 7).
 //
 // A browser cannot run Python, so this file translates, function by function,
 //   - journal/primer_design.py (version 4: with temperature), all of it,
@@ -755,6 +757,7 @@
   }
   const PRODUCT_RANGE = [60, 150];
   const MIN_PRODUCT = 54;
+  const MIN_PRODUCT_NO_PROBE = 36;   // website_learn: without a probe, room for two 18-base primers
   const QPCR_PRODUCT = [60, 150];
   const MAX_ALLOWED_MISMATCHES = 2;
   const DESIGNS_WANTED = 3;
@@ -920,7 +923,7 @@
   // match_penalty (round(x, 2) as in Python); shorter products rank higher
   function matchPenalty(forward, reverseWindow, probe, productLength, minProduct) {
     let gcPoints = 0;
-    for (const seq of [forward, reverseWindow, probe]) gcPoints += Math.abs(100 * gcFraction(seq) - 100 * IDEAL_GC);
+    for (const seq of [forward, reverseWindow, probe]) if (seq !== null) gcPoints += Math.abs(100 * gcFraction(seq) - 100 * IDEAL_GC);
     return Math.round((gcPoints + (productLength - minProduct) / 10) * 100) / 100;
   }
 
@@ -928,7 +931,7 @@
   function temperaturePenalty(forwardTm, reverseTm, probeTm, productLength, minProduct, annealingC) {
     const tmPoints = Math.abs(forwardTm - targetTm("forward", annealingC)) +
                      Math.abs(reverseTm - targetTm("reverse", annealingC)) +
-                     Math.abs(probeTm - targetTm("probe", annealingC));
+                     (probeTm === null ? 0 : Math.abs(probeTm - targetTm("probe", annealingC)));
     return pyRound2(tmPoints + (productLength - minProduct) / 10);
   }
 
@@ -941,12 +944,12 @@
 
   // possible_designs
   function possibleDesigns(genome, regionStart, regionEnd, minProduct, maxProduct, annealingC = null,
-                           conditions = QPCR_CONDITIONS) {
+                           conditions = QPCR_CONDITIONS, withProbe = true) {
     const [shortest, longest] = [minProduct, maxProduct];
     const temperature = annealingC !== null;
     const forwards = allWindows(genome, range(regionStart, regionEnd), PRIMER_LENGTH,
                                 regionStart, regionEnd, "right", "forward", annealingC, conditions);
-    const probes = allWindows(genome, range(regionStart, regionEnd), PROBE_LENGTH,
+    const probes = !withProbe ? new Map() : allWindows(genome, range(regionStart, regionEnd), PROBE_LENGTH,
                               regionStart, regionEnd, "right", "probe", annealingC, conditions);
     const reverses = allWindows(genome, range(regionStart + 1, regionEnd + 1), PRIMER_LENGTH,
                                 regionStart, regionEnd, "left", "reverse", annealingC, conditions);
@@ -956,34 +959,39 @@
         const reverseWin = reverses.get(productEnd);
         if (reverseWin === undefined) continue;
         const [reverseStart, , reverseTm] = reverseWin;
-        if (reverseStart - forwardEnd < PROBE_LENGTH[0]) continue;
+        if (reverseStart - forwardEnd < (withProbe ? PROBE_LENGTH[0] : 0)) continue;
         let minProbeTm = null;
         if (temperature) {
           if (Math.abs(forwardTm - reverseTm) > PRIMER_TM_MAX_DIFFERENCE) continue;
           minProbeTm = Math.max(forwardTm, reverseTm) + PROBE_ABOVE_PRIMERS_C;
         }
-        const probeWindow = centredProbe(probes, forwardEnd, reverseStart, minProbeTm);
-        if (probeWindow === null) continue;
+        let probeWindow = null, probe = null;
+        if (withProbe) {
+          probeWindow = centredProbe(probes, forwardEnd, reverseStart, minProbeTm);
+          if (probeWindow === null) continue;
+          probe = genome.slice(probeWindow[0], probeWindow[1]);
+        }
         const forward = genome.slice(forwardStart, forwardEnd);
         const reverseWindow = genome.slice(reverseStart, productEnd);
-        const probe = genome.slice(probeWindow[0], probeWindow[1]);
         let ampliconTm = null;
         if (temperature) {
           ampliconTm = productTm(genome.slice(forwardStart, productEnd), conditions);
           if (ampliconTm > DENATURATION_C - PRODUCT_BELOW_DENATURATION_C) continue;
         }
         const penalty = temperature
-          ? temperaturePenalty(forwardTm, reverseTm, probeWindow[2], productEnd - forwardStart, shortest, annealingC)
+          ? temperaturePenalty(forwardTm, reverseTm, probeWindow ? probeWindow[2] : null, productEnd - forwardStart, shortest, annealingC)
           : matchPenalty(forward, reverseWindow, probe, productEnd - forwardStart, minProduct);
         designs.push({
           forward: { seq: forward, start: forwardStart, end: forwardEnd },
           reverse: { seq: reverseComplement(reverseWindow), start: reverseStart, end: productEnd },
-          probe: { seq: probe, start: probeWindow[0], end: probeWindow[1] },
+          probe: withProbe ? { seq: probe, start: probeWindow[0], end: probeWindow[1] } : null,
           product_start: forwardStart,
           product_end: productEnd,
           product_length: productEnd - forwardStart,
           match_penalty: penalty,
-          tm: temperature ? { forward: forwardTm, reverse: reverseTm, probe: probeWindow[2], product: ampliconTm } : null,
+          tm: !temperature ? null : withProbe
+            ? { forward: forwardTm, reverse: reverseTm, probe: probeWindow[2], product: ampliconTm }
+            : { forward: forwardTm, reverse: reverseTm, product: ampliconTm },
         });
       }
     }
@@ -1005,9 +1013,10 @@
 
   // specific
   function specific(design, genome, index, maxMismatches, cache) {
-    const oligos = [design.forward.seq, design.reverse.seq, design.probe.seq];
+    const probe = design.probe ? design.probe.seq : null;
+    const oligos = [design.forward.seq, design.reverse.seq].concat(probe ? [probe] : []);
     if (!oligos.every((o) => bindsOnce(o, genome, index, maxMismatches, cache))) return false;
-    const result = runModel(oligos[0], oligos[1], genome, oligos[2], maxMismatches, K,
+    const result = runModel(oligos[0], oligos[1], genome, probe, maxMismatches, K,
                             20, Math.max(1000, design.product_length));
     const products = result.products;
     return products.length === 1 && products[0].status === "product" &&
@@ -1022,7 +1031,7 @@
   function designPrimers(genomeText, targetText, maxMismatches = 2, minProduct = PRODUCT_RANGE[0],
                          maxProduct = PRODUCT_RANGE[1], designsWanted = DESIGNS_WANTED,
                          annealingC = ANNEALING_TEMP_C, conditions = QPCR_CONDITIONS,
-                         structureChecks = true) {
+                         structureChecks = true, withProbe = true) {
     const genome = cleanSequence(genomeText);
     const target = cleanSequence(targetText);
     if (!genome) throw new Error("the genome box is empty");
@@ -1035,9 +1044,13 @@
     if (!Number.isInteger(minProduct) || !Number.isInteger(maxProduct)) {
       throw new Error("the product lengths must be whole numbers");
     }
-    if (minProduct < MIN_PRODUCT) {
+    if (withProbe && minProduct < MIN_PRODUCT) {
       throw new Error(`the shortest product must be at least ${MIN_PRODUCT} bp ` +
                       "(room for an 18-base forward primer, probe and reverse primer)");
+    }
+    if (!withProbe && minProduct < MIN_PRODUCT_NO_PROBE) {
+      throw new Error(`the shortest product must be at least ${MIN_PRODUCT_NO_PROBE} bp ` +
+                      "(room for two 18-base primers)");
     }
     if (maxProduct < minProduct) {
       throw new Error(`the longest product (${maxProduct} bp) is shorter than the ` +
@@ -1064,7 +1077,7 @@
     }
 
     const [regionStart, regionEnd, strand] = findTarget(genome, target);
-    const designs = possibleDesigns(genome, regionStart, regionEnd, minProduct, maxProduct, annealingC, conditions);
+    const designs = possibleDesigns(genome, regionStart, regionEnd, minProduct, maxProduct, annealingC, conditions, withProbe);
 
     const index = buildKmerIndex(genome, K);
     const cache = new Map();
@@ -1075,7 +1088,8 @@
       if (chosen.length === designsWanted) break;
       if (chosen.some((d) => design.product_start < d.product_end && d.product_start < design.product_end)) continue;
       if (annealingC !== null && structureChecks) {
-        const oligos = { forward: design.forward.seq, reverse: design.reverse.seq, probe: design.probe.seq };
+        const oligos = { forward: design.forward.seq, reverse: design.reverse.seq };
+        if (design.probe) oligos.probe = design.probe.seq;
         const [hairpins, hairpinProblems] = hairpinCheck(oligos, conditionsFor("forward", conditions), hairpinCache);
         if (hairpinProblems.length) { hairpinRejected++; continue; }
         const [dimers, problems] = dimerCheck(oligos, conditionsFor("forward", conditions), dimerCache);
@@ -1093,9 +1107,10 @@
         ` and whose temperatures suit annealing at ${fmtG(annealingC)} C ` +
         `(primers ${fmtG(annealingC + PRIMER_TM_ABOVE_ANNEALING[0])}-` +
         `${fmtG(annealingC + PRIMER_TM_ABOVE_ANNEALING[1])} C and within ` +
-        `${fmtG(PRIMER_TM_MAX_DIFFERENCE)} C of each other, probe ` +
-        `${fmtG(PROBE_ABOVE_PRIMERS_C)} C above them)`;
-      warnings.push("no design: the target has no forward, reverse and probe stretches with " +
+        `${fmtG(PRIMER_TM_MAX_DIFFERENCE)} C of each other` +
+        (withProbe ? `, probe ${fmtG(PROBE_ABOVE_PRIMERS_C)} C above them)` : ")");
+      const oligoNames = withProbe ? "forward, reverse and probe" : "forward and reverse";
+      warnings.push(`no design: the target has no ${oligoNames} stretches with ` +
                     `${Math.round(100 * OLIGO_GC[0])}-${Math.round(100 * OLIGO_GC[1])} % GC` +
                     `${temperatureRules} that fit together into a ${shortest}-${longest} bp product`);
     }
@@ -1106,6 +1121,7 @@
       genome_length: genome.length,
       product_range: [minProduct, maxProduct],
       annealing_c: annealingC,
+      with_probe: withProbe,
       possible: designs.length,
       checked,
       dimer_rejected: dimerRejected,
@@ -1124,7 +1140,7 @@
     designPrimers, setLengths, LENGTH_LIMITS, gcFraction, gcPercent, reverseComplement, cleanSequence,
     perfectTm, productTm, conditionsFor, targetTm, dimerScan, QPCR_CONDITIONS, CONDITION_LIMITS,
     DIMER_MAX_DG, DIMER_3END_MAX_DG, HAIRPIN_MAX_DG, HAIRPIN_3END_MAX_DG, hairpinScan,
-    MAX_ALLOWED_MISMATCHES, PRODUCT_RANGE, MIN_PRODUCT, QPCR_PRODUCT, PRIMER_LENGTH, PROBE_LENGTH,
+    MAX_ALLOWED_MISMATCHES, PRODUCT_RANGE, MIN_PRODUCT, MIN_PRODUCT_NO_PROBE, QPCR_PRODUCT, PRIMER_LENGTH, PROBE_LENGTH,
     ANNEALING_TEMP_C, ANNEALING_RANGE, PRIMER_TM_ABOVE_ANNEALING, PRIMER_TM_MAX_DIFFERENCE,
     PROBE_ABOVE_PRIMERS_C, DENATURATION_C, PRODUCT_BELOW_DENATURATION_C, PRIMER_NM, PROBE_NM,
   };

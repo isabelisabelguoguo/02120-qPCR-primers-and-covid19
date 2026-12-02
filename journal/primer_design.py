@@ -1,5 +1,5 @@
 # =============================================================================
-# PRIMER DESIGN: a qPCR primer pair + probe for a target gene   (version 6)
+# PRIMER DESIGN: a qPCR primer pair + probe for a target gene   (version 7)
 # =============================================================================
 # 02-120 project: Do early SARS-CoV-2 qPCR primers still match later variants?
 #
@@ -20,6 +20,10 @@
 # design is also rejected if its oligos form a primer dimer (second model,
 # Section 10). Version 6: also rejected if an oligo forms a hairpin (second
 # model, Section 11).
+# Version 7: the probe is optional (with_probe=False): primers only, for
+# dye-based qPCR (SYBR Green) or plain PCR. With no probe there is nothing
+# to fit between the primers, so the shortest product drops to 36 bp, and
+# the probe's GC, Tm and dimer/hairpin terms are simply left out.
 # Without temperature (annealing_c=None) it works as version 3 did, on GC
 # alone. Why it matters: version 3 picked 18-base primers that melt only
 # 3 C above the CDC's 55 C annealing step; NCBI Primer-BLAST would not have
@@ -135,6 +139,7 @@ PRIMER_LENGTH = (18, 24)
 PROBE_LENGTH = (18, 30)
 PRODUCT_RANGE = (60, 150)   # default product length range; the user can choose another
 MIN_PRODUCT = 54            # room for an 18-base forward, probe and reverse
+MIN_PRODUCT_NO_PROBE = 36   # without a probe: room for two 18-base primers
 QPCR_PRODUCT = (60, 150)    # qPCR works best here; a range outside it gives a warning
 MAX_ALLOWED_MISMATCHES = 2
 DESIGNS_WANTED = 3
@@ -321,15 +326,18 @@ def centred_probe(probes, gap_start, gap_end, min_tm=None):
 
 
 def possible_designs(genome, region_start, region_end, min_product=PRODUCT_RANGE[0],
-                     max_product=PRODUCT_RANGE[1], annealing_c=None, conditions=QPCR_CONDITIONS):
-    """Every forward/reverse/probe design inside the target, best first."""
+                     max_product=PRODUCT_RANGE[1], annealing_c=None, conditions=QPCR_CONDITIONS,
+                     with_probe=True):
+    """Every forward/reverse/probe design inside the target, best first.
+    with_probe False: primer pairs only (design["probe"] is None)."""
     shortest, longest = min_product, max_product
     temperature = annealing_c is not None
     # forward and probe: anchored at their 5' end (left), grow right
     forwards = all_windows(genome, range(region_start, region_end), PRIMER_LENGTH,
                            region_start, region_end, "right", "forward", annealing_c, conditions)
-    probes = all_windows(genome, range(region_start, region_end), PROBE_LENGTH,
-                         region_start, region_end, "right", "probe", annealing_c, conditions)
+    probes = {} if not with_probe else all_windows(
+        genome, range(region_start, region_end), PROBE_LENGTH,
+        region_start, region_end, "right", "probe", annealing_c, conditions)
     # reverse: anchored at its 5' end, which is the window's RIGHT end; grows left
     reverses = all_windows(genome, range(region_start + 1, region_end + 1), PRIMER_LENGTH,
                            region_start, region_end, "left", "reverse", annealing_c, conditions)
@@ -340,42 +348,50 @@ def possible_designs(genome, region_start, region_end, min_product=PRODUCT_RANGE
             if product_end not in reverses:
                 continue
             reverse_start, _, reverse_tm = reverses[product_end]
-            if reverse_start - forward_end < PROBE_LENGTH[0]:
-                continue  # no room for the probe between the primers
+            gap = reverse_start - forward_end
+            if gap < (PROBE_LENGTH[0] if with_probe else 0):
+                continue  # no room for the probe between the primers (or they overlap)
             min_probe_tm = None
             if temperature:
                 if abs(forward_tm - reverse_tm) > PRIMER_TM_MAX_DIFFERENCE:
                     continue  # one annealing temperature cannot suit both
                 min_probe_tm = max(forward_tm, reverse_tm) + PROBE_ABOVE_PRIMERS_C
-            probe_window = centred_probe(probes, forward_end, reverse_start, min_probe_tm)
-            if probe_window is None:
-                continue
+            probe_window = probe = None
+            if with_probe:
+                probe_window = centred_probe(probes, forward_end, reverse_start, min_probe_tm)
+                if probe_window is None:
+                    continue
+                probe = genome[probe_window[0]:probe_window[1]]
             forward = genome[forward_start:forward_end]
             reverse_window = genome[reverse_start:product_end]
-            probe = genome[probe_window[0]:probe_window[1]]
             amplicon_tm = None
             if temperature:
                 amplicon_tm = product_tm(genome[forward_start:product_end], conditions)
                 if amplicon_tm > DENATURATION_C - PRODUCT_BELOW_DENATURATION_C:
                     continue  # the product would not fully unwind at 95 C
             if temperature:
-                penalty = temperature_penalty(forward_tm, reverse_tm, probe_window[2],
+                penalty = temperature_penalty(forward_tm, reverse_tm,
+                                              probe_window[2] if probe_window else None,
                                               product_end - forward_start, shortest, annealing_c)
             else:
                 penalty = match_penalty(forward, reverse_window, probe,
                                         product_end - forward_start, min_product)
+            tms = None
+            if temperature:
+                tms = {"forward": forward_tm, "reverse": reverse_tm, "product": amplicon_tm}
+                if with_probe:
+                    tms["probe"] = probe_window[2]
             designs.append({
                 "forward": {"seq": forward, "start": forward_start, "end": forward_end},
                 "reverse": {"seq": reverse_complement(reverse_window),
                             "start": reverse_start, "end": product_end},
-                "probe": {"seq": probe, "start": probe_window[0], "end": probe_window[1]},
+                "probe": None if not with_probe else
+                         {"seq": probe, "start": probe_window[0], "end": probe_window[1]},
                 "product_start": forward_start,
                 "product_end": product_end,
                 "product_length": product_end - forward_start,
                 "match_penalty": penalty,
-                "tm": None if not temperature else {
-                    "forward": forward_tm, "reverse": reverse_tm, "probe": probe_window[2],
-                    "product": amplicon_tm},
+                "tm": tms,
             })
     designs.sort(key=lambda d: (d["match_penalty"], d["product_start"]))
     return designs
@@ -394,11 +410,12 @@ def possible_designs(genome, region_start, region_end, min_product=PRODUCT_RANGE
 # Lower is better. 1 point = 1 GC percentage point on one oligo = 10 bp of
 # product length. Shorter products rank higher, because short products
 # amplify most efficiently in qPCR. Ties go to the earlier start.
+# Without a probe (with_probe=False) the probe term is left out.
 # =============================================================================
 
 def match_penalty(forward, reverse_window, probe, product_length, min_product=PRODUCT_RANGE[0]):
     gc_points = sum(abs(100 * gc_fraction(seq) - 100 * IDEAL_GC)
-                    for seq in (forward, reverse_window, probe))
+                    for seq in (forward, reverse_window, probe) if seq is not None)
     return round(gc_points + (product_length - min_product) / 10, 2)
 
 
@@ -416,7 +433,7 @@ def temperature_penalty(forward_tm, reverse_tm, probe_tm, product_length, min_pr
                         annealing_c):
     tm_points = (abs(forward_tm - target_tm("forward", annealing_c))
                  + abs(reverse_tm - target_tm("reverse", annealing_c))
-                 + abs(probe_tm - target_tm("probe", annealing_c)))
+                 + (0 if probe_tm is None else abs(probe_tm - target_tm("probe", annealing_c))))
     return round(tm_points + (product_length - min_product) / 10, 2)
 
 
@@ -449,7 +466,7 @@ def rank_by_conservation(designs, other_genomes):
         return found[oligo]
 
     for design in designs:
-        not_in = sorted({name for role in ("forward", "reverse", "probe")
+        not_in = sorted({name for role in ("forward", "reverse", "probe") if design[role]
                          for name in missing_from(design[role]["seq"])})
         design["variation"], design["not_in"] = len(not_in), not_in
     designs.sort(key=lambda d: (d["variation"], d["match_penalty"], d["product_start"]))
@@ -475,10 +492,11 @@ def binds_once(oligo, genome, index, max_mismatches, cache):
 
 def specific(design, genome, index, max_mismatches, cache):
     """True if the first model finds only the designed product on the whole genome."""
-    oligos = (design["forward"]["seq"], design["reverse"]["seq"], design["probe"]["seq"])
+    probe = design["probe"]["seq"] if design["probe"] else None
+    oligos = [design["forward"]["seq"], design["reverse"]["seq"]] + ([probe] if probe else [])
     if not all(binds_once(oligo, genome, index, max_mismatches, cache) for oligo in oligos):
         return False
-    result = run_model(oligos[0], oligos[1], genome, probe=oligos[2],
+    result = run_model(oligos[0], oligos[1], genome, probe=probe,
                        max_mismatches=max_mismatches, k=K,
                        max_length=max(1000, design["product_length"]))
     products = result["products"]
@@ -494,14 +512,18 @@ def specific(design, genome, index, max_mismatches, cache):
 def design_primers(genome, target, max_mismatches=2, min_product=PRODUCT_RANGE[0],
                    max_product=PRODUCT_RANGE[1], designs_wanted=DESIGNS_WANTED,
                    annealing_c=ANNEALING_TEMP_C, conditions=QPCR_CONDITIONS,
-                   structure_checks=True, other_genomes=None):
-    """Design up to designs_wanted primer pairs + probes for target, best first."""
+                   structure_checks=True, other_genomes=None, with_probe=True):
+    """Design up to designs_wanted primer pairs + probes for target, best first.
+    with_probe False: primer pairs only, for dye-based qPCR (SYBR Green) or plain PCR."""
     genome, target = clean_sequence(genome), clean_sequence(target)
     if not 0 <= max_mismatches <= MAX_ALLOWED_MISMATCHES:
         raise ValueError(f"mismatch allowance must be 0 to {MAX_ALLOWED_MISMATCHES}")
-    if min_product < MIN_PRODUCT:
+    if with_probe and min_product < MIN_PRODUCT:
         raise ValueError(f"the shortest product must be at least {MIN_PRODUCT} bp "
                          f"(room for an 18-base forward primer, probe and reverse primer)")
+    if not with_probe and min_product < MIN_PRODUCT_NO_PROBE:
+        raise ValueError(f"the shortest product must be at least {MIN_PRODUCT_NO_PROBE} bp "
+                         f"(room for two 18-base primers)")
     if max_product < min_product:
         raise ValueError(f"the longest product ({max_product} bp) is shorter than the "
                          f"shortest ({min_product} bp)")
@@ -525,7 +547,7 @@ def design_primers(genome, target, max_mismatches=2, min_product=PRODUCT_RANGE[0
 
     region_start, region_end, strand = find_target(genome, target)
     designs = possible_designs(genome, region_start, region_end, min_product, max_product,
-                               annealing_c, conditions)
+                               annealing_c, conditions, with_probe)
     if other_genomes:
         rank_by_conservation(designs, other_genomes)
 
@@ -541,7 +563,8 @@ def design_primers(genome, target, max_mismatches=2, min_product=PRODUCT_RANGE[0
                for d in chosen):
             continue
         if annealing_c is not None and structure_checks:
-            oligos = {role: design[role]["seq"] for role in ("forward", "reverse", "probe")}
+            oligos = {role: design[role]["seq"] for role in ("forward", "reverse", "probe")
+                      if design[role]}
             hairpins, problems = hairpin_check(oligos, conditions_for("forward", conditions),
                                                hairpin_cache)
             if problems:
@@ -561,9 +584,10 @@ def design_primers(genome, target, max_mismatches=2, min_product=PRODUCT_RANGE[0
                              f" and whose temperatures suit annealing at {annealing_c:g} C "
                              f"(primers {annealing_c + PRIMER_TM_ABOVE_ANNEALING[0]:g}-"
                              f"{annealing_c + PRIMER_TM_ABOVE_ANNEALING[1]:g} C and within "
-                             f"{PRIMER_TM_MAX_DIFFERENCE:g} C of each other, probe "
-                             f"{PROBE_ABOVE_PRIMERS_C:g} C above them)")
-        warnings.append("no design: the target has no forward, reverse and probe "
+                             f"{PRIMER_TM_MAX_DIFFERENCE:g} C of each other"
+                             + (f", probe {PROBE_ABOVE_PRIMERS_C:g} C above them)" if with_probe else ")"))
+        oligo_names = "forward, reverse and probe" if with_probe else "forward and reverse"
+        warnings.append(f"no design: the target has no {oligo_names} "
                         f"stretches with {round(100 * OLIGO_GC[0])}-{round(100 * OLIGO_GC[1])} % GC"
                         f"{temperature_rules} that fit together into a "
                         f"{min_product}-{max_product} bp product")
@@ -573,6 +597,7 @@ def design_primers(genome, target, max_mismatches=2, min_product=PRODUCT_RANGE[0
         "target": {"start": region_start, "end": region_end, "strand": strand},
         "product_range": (min_product, max_product),
         "annealing_c": annealing_c,
+        "with_probe": with_probe,
         "possible": len(designs),
         "checked": checked,
         "dimer_rejected": dimer_rejected,
@@ -596,8 +621,9 @@ def print_designs(result, max_mismatches):
         print("Temperature: not used (GC only, as in version 3)")
     else:
         print(f"Annealing at {result['annealing_c']:g} C: primer Tm aimed at "
-              f"{target_tm('forward', result['annealing_c']):g} C, probe at "
-              f"{target_tm('probe', result['annealing_c']):g} C")
+              f"{target_tm('forward', result['annealing_c']):g} C"
+              + (f", probe at {target_tm('probe', result['annealing_c']):g} C"
+                 if result["with_probe"] else " (no probe)"))
     print(f"{result['possible']} possible designs; {result['hairpin_rejected']} skipped for "
           f"hairpins, {result['dimer_rejected']} for primer dimers; {result['checked']} checked "
           f"against the whole genome (mismatch allowance {max_mismatches}).\n")
@@ -620,8 +646,9 @@ def print_designs(result, max_mismatches):
         print(f"  reverse  3'-{reverse['seq'][::-1]}-5'   {len(reverse['seq'])} nt, GC {gc_percent(reverse['seq'])}{temp['reverse']}")
         print(f"           binds {reverse['start'] + 1}-{reverse['end']} (5' end at {reverse['end']})")
         print(f"           order it as 5'-{reverse['seq']}-3'")
-        print(f"  probe    5'-{probe['seq']}-3'   {len(probe['seq'])} nt, GC {gc_percent(probe['seq'])}{temp['probe']}")
-        print(f"           binds {probe['start'] + 1}-{probe['end']}")
+        if probe:
+            print(f"  probe    5'-{probe['seq']}-3'   {len(probe['seq'])} nt, GC {gc_percent(probe['seq'])}{temp['probe']}")
+            print(f"           binds {probe['start'] + 1}-{probe['end']}")
         print(f"  product  {design['product_start'] + 1}-{design['product_end']}, "
               f"{design['product_length']} bp{temp['product']}, the only product on the whole genome")
         if design.get("dimers"):

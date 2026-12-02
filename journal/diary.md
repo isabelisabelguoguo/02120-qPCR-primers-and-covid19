@@ -839,7 +839,7 @@ plain language and getting ready to present it.
 
 ## Log 18 · 2026-12-01 · Which NCBI design is closest to ours
 
-**Commit:** filled in at the next update
+**Commit:** `5ae92b4`, `eeefc2c`; then the optional probe (filled in at the next update)
 
 ### What I did
 - Noticed Primer-BLAST gives 4 pairs for the 62-base fake sequence but our
@@ -871,6 +871,18 @@ plain language and getting ready to present it.
 - Split the README in two with a break: above it, just the newest website
   and simple steps for using it; below it, the write-up for my professor.
   The older versions and designer steps moved below the break **(#81)**.
+- Made the README's first line accurate: the website designs primers and a
+  probe for one gene in any genome, not only a virus; the COVID examples
+  are just examples. The break's note now just says "Read more" **(#81)**.
+- Made the probe optional. Many qPCR tests don't use a probe, just a dye
+  (SYBR Green) that glows on any double-stranded DNA, and plain PCR never
+  uses one. The newest website has a "Design a probe" box, ticked by
+  default; untick it to get primers only. With no probe, nothing has to fit
+  between the primers, so products can be as short as 36 bp, and on the N
+  gene there are more options (61,027 instead of 53,212). The page warns
+  that without a probe the dye also lights up on primer dimers, so a melt
+  curve is needed. The Python and the website agree on every case, with
+  and without the probe, and the README explains the option **(#82)**.
 
 ---
 

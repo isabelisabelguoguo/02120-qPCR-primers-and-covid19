@@ -86,6 +86,10 @@ textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid v
 .rng{display:flex;align-items:center;gap:6px}
 .rng input{text-align:center;padding-inline:4px}
 .hint{font-size:13px;color:var(--muted);margin-top:4px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:6px;cursor:pointer}
+.chk input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--btn)}
+fieldset:disabled{opacity:.45}
+fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 button.run{background:var(--btn);color:var(--btnink);justify-self:start;padding-inline:28px}
 button.run:disabled{opacity:.6;cursor:wait}
 .status{font-size:15px;margin:16px 0 8px}
@@ -203,7 +207,7 @@ footer{font-size:14px;color:var(--muted)}
 <section class="band" id="design" style="background:var(--panel)">
   <div class="in">
     <h2>Design primers</h2>
-    <p class="muted">Paste a genome and the gene to target. The designer picks a forward primer, a reverse primer and a probe, and keeps a design only if it makes one product in the whole genome.</p>
+    <p class="muted">Paste a genome and the gene to target. The designer picks a forward primer, a reverse primer and, if you want one, a probe, and keeps a design only if it makes one product in the whole genome.</p>
     <form id="form" class="panel" style="background:var(--bg)" novalidate>
       <div class="ex"><span class="muted" style="font-size:14px">Examples:</span><span id="exButtons" class="ex"></span>
         <button type="button" id="clear">Clear</button></div>
@@ -220,9 +224,10 @@ footer{font-size:14px;color:var(--muted)}
         <div><label for="pMin">Primer length</label>
           <div class="rng"><input id="pMin" type="number" min="18" max="35" value="18"><span>to</span><input id="pMax" type="number" min="18" max="35" value="24"></div>
           <div class="hint">bases</div></div>
-        <div><label for="qMin">Probe length</label>
-          <div class="rng"><input id="qMin" type="number" min="18" max="35" value="18"><span>to</span><input id="qMax" type="number" min="18" max="35" value="30"></div>
-          <div class="hint">bases</div></div>
+        <div><label class="chk" for="useProbe"><input id="useProbe" type="checkbox" checked>Design a probe</label>
+          <fieldset class="plain" id="probeSet"><legend class="hint" style="margin:0 0 6px">Probe length</legend>
+          <div class="rng"><input id="qMin" type="number" min="18" max="35" value="18" aria-label="Shortest probe"><span>to</span><input id="qMax" type="number" min="18" max="35" value="30" aria-label="Longest probe"></div>
+          <div class="hint" id="probeHint">bases. Untick for primers only (dye-based qPCR such as SYBR Green, or plain PCR)</div></fieldset></div>
         <div><label for="xMin">Product length</label>
           <div class="rng"><input id="xMin" type="number" min="54" value="60"><span>to</span><input id="xMax" type="number" min="54" value="150"></div>
           <div class="hint">base pairs</div></div>
@@ -527,9 +532,18 @@ function counts() {
 $("genome").oninput = $("target").oninput = counts;
 function tmHint() {
   const a = parseFloat($("anneal").value);
-  $("tmHint").textContent = isFinite(a) ? `primers aim for ${+(a + 8).toFixed(1)} °C, probe ${+(a + 15).toFixed(1)} °C` : "";
+  const probe = $("useProbe").checked ? `, probe ${+(a + 15).toFixed(1)} °C` : "";
+  $("tmHint").textContent = isFinite(a) ? `primers aim for ${+(a + 8).toFixed(1)} °C${probe}` : "";
 }
 $("anneal").oninput = tmHint;
+// the probe is optional: without it the probe length is ignored and products can be as short as 36 bp
+function probeToggle() {
+  const on = $("useProbe").checked;
+  $("probeSet").disabled = !on;
+  for (const id of ["xMin", "xMax"]) $(id).min = on ? PD.MIN_PRODUCT : PD.MIN_PRODUCT_NO_PROBE;
+  tmHint();
+}
+$("useProbe").onchange = probeToggle;
 
 const num = (id) => Number($(id).value);
 const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d);
@@ -549,12 +563,13 @@ function renderDesigns(res) {
   let h = `<p class="status"><b>${ds.length} design${ds.length === 1 ? "" : "s"}</b> from ${res.possible.toLocaleString()} options · target at genome ${(r.start + 1).toLocaleString()}–${r.end.toLocaleString()} (${r.strand} strand)</p>`;
   h += res.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join("");
   if (!ds.length && res.possible) h += `<p class="warn">No design binds only at its own site.</p>`;
+  if (ds.length && !res.with_probe) h += `<p class="hint">Primers only. With no probe, a dye that lights up on any double-stranded DNA (such as SYBR Green) also lights up on primer dimers, so run a melt curve after qPCR to check there is one clean product.</p>`;
   h += `<div class="cards">` + ds.map((d, i) => `<div class="card"><h3><span>Design ${i + 1}</span><span class="muted num" style="font-weight:400">product ${d.product_length} bp${d.tm ? `, melts at ${fmt(d.tm.product)} °C` : ""}</span></h3>` +
     bar(r, [{start: d.product_start, end: d.product_end, cls: "prod"}, {start: d.forward.start, end: d.forward.end, cls: "o f"},
-             {start: d.probe.start, end: d.probe.end, cls: "o p"}, {start: d.reverse.start, end: d.reverse.end, cls: "o r"}]) +
+             d.probe && {start: d.probe.start, end: d.probe.end, cls: "o p"}, {start: d.reverse.start, end: d.reverse.end, cls: "o r"}].filter(Boolean)) +
     `<div class="scroll"><table><thead><tr><th></th><th>Sequence (order as written)</th><th>nt</th><th>Tm</th><th>GC</th><th>Binds</th><th></th></tr></thead><tbody>` +
     oligoRow("Forward", "fwd", d.forward, d.tm && d.tm.forward) + oligoRow("Reverse", "rev", d.reverse, d.tm && d.tm.reverse) +
-    oligoRow("Probe", "probe", d.probe, d.tm && d.tm.probe) + `</tbody></table></div></div>`).join("") + `</div>`;
+    (d.probe ? oligoRow("Probe", "probe", d.probe, d.tm && d.tm.probe) : "") + `</tbody></table></div></div>`).join("") + `</div>`;
   $("out").innerHTML = h;
 }
 $("out").onclick = (e) => {
@@ -567,11 +582,13 @@ $("form").onsubmit = (e) => {
   $("out").innerHTML = `<p class="status muted">Checking every possible design against the whole genome…</p>`;
   setTimeout(() => {
     try {
-      PD.setLengths([num("pMin"), num("pMax")], [num("qMin"), num("qMax")]);
+      PD.setLengths([num("pMin"), num("pMax")], $("useProbe").checked ? [num("qMin"), num("qMax")] : [18, 30]);
       const genome = PD.cleanSequence($("genome").value), target = PD.cleanSequence($("target").value);
-      const res = PD.designPrimers(genome, target, num("mm"), num("xMin"), num("xMax"), 3, num("anneal"));
+      const withProbe = $("useProbe").checked;
+      const res = PD.designPrimers(genome, target, num("mm"), num("xMin"), num("xMax"), 3, num("anneal"),
+                                   PD.QPCR_CONDITIONS, true, withProbe);
       lastRun = {res, genome, target, anneal: num("anneal"), primer: [num("pMin"), num("pMax")],
-                 probe: [num("qMin"), num("qMax")], product: [num("xMin"), num("xMax")]};
+                 probe: withProbe ? [num("qMin"), num("qMax")] : null, product: [num("xMin"), num("xMax")]};
       renderDesigns(res);
     } catch (err) {
       lastRun = null;
@@ -626,12 +643,14 @@ function primerBlastForm(run) {
     PRIMER_MIN_SIZE: run.primer[0], PRIMER_OPT_SIZE: clamp(20, run.primer[0], run.primer[1]), PRIMER_MAX_SIZE: run.primer[1],
     PRIMER_MIN_GC: 40, PRIMER_MAX_GC: 60, PRIMER_MIN_TM: a + 6, PRIMER_OPT_TM: a + 8, PRIMER_MAX_TM: a + 13, PRIMER_MAX_DIFF_TM: 4,
     MONO_CATIONS: c.monovalent_mM, DIVA_CATIONS: c.divalent_mM, CON_DNTPS: c.dntp_mM, CON_ANEAL_OLIGO: c.primer_nM,
+    SEARCH_SPECIFIC_PRIMER: "on", ORGANISM: "Homo sapiens", PRIMER_SPECIFICITY_DATABASE: "refseq_representative_genomes", CMD: "request",
+  };
+  if (run.probe) Object.assign(f, {   // no probe asked for: Primer-BLAST picks primers only too
     PICK_HYB_PROBE: "on", PRIMER_INTERNAL_OLIGO_MIN_SIZE: run.probe[0], PRIMER_INTERNAL_OLIGO_MAX_SIZE: run.probe[1],
     PRIMER_INTERNAL_OLIGO_OPT_SIZE: clamp(24, run.probe[0], run.probe[1]),
     PRIMER_INTERNAL_OLIGO_MIN_GC: 40, PRIMER_INTERNAL_OLIGO_MAX_GC: 60,
     PRIMER_INTERNAL_OLIGO_MIN_TM: +(probeOpt - 5).toFixed(1), PRIMER_INTERNAL_OLIGO_OPT_TM: +probeOpt.toFixed(1), PRIMER_INTERNAL_OLIGO_MAX_TM: +(probeOpt + 5).toFixed(1),
-    SEARCH_SPECIFIC_PRIMER: "on", ORGANISM: "Homo sapiens", PRIMER_SPECIFICITY_DATABASE: "refseq_representative_genomes", CMD: "request",
-  };
+  });
   const fd = new FormData();
   for (const [k, v] of Object.entries(f)) fd.append(k, String(v));
   return fd;
@@ -701,11 +720,11 @@ function renderCompare() {
     : ext.source === "live" ? `Primer-BLAST run just now with these settings and the same temperature rules`
     : `Your pasted Primer-BLAST results`;
   const region = res.target;
-  const ourSet = new Set(res.designs.flatMap((d) => [d.forward.seq, d.reverse.seq, d.probe.seq]).flatMap((s) => [s, RC(s)]));
+  const ourSet = new Set(res.designs.flatMap((d) => [d.forward, d.reverse, d.probe].filter(Boolean).map((o) => o.seq)).flatMap((s) => [s, RC(s)]));
   const theirSet = new Set(pb.flatMap((p) => [p.forward, p.reverse, p.probe].filter(Boolean).flatMap((o) => [o.seq, RC(o.seq)])));
   const hitOurs = (s) => theirSet.has(s), hitTheirs = (s) => ourSet.has(s);
   let exact = 0, shared = 0, overlap = 0;
-  res.designs.forEach((d) => { shared += [d.forward, d.reverse, d.probe].filter((o) => hitOurs(o.seq)).length; if (hitOurs(d.forward.seq) && hitOurs(d.reverse.seq)) exact++; });
+  res.designs.forEach((d) => { shared += [d.forward, d.reverse, d.probe].filter((o) => o && hitOurs(o.seq)).length; if (hitOurs(d.forward.seq) && hitOurs(d.reverse.seq)) exact++; });
   pb.forEach((p) => { const a = locate(p.forward.seq, genome, region), b = locate(p.reverse.seq, genome, region);
     if (a && b && res.designs.some((d) => Math.min(a.start, b.start) < d.product_end && d.product_start < Math.max(a.end, b.end))) overlap++; });
   $("cmpIntro").textContent = `${source}: ${pb.length} pairs, beside our ${res.designs.length} design${res.designs.length === 1 ? "" : "s"}.`;
@@ -717,8 +736,8 @@ function renderCompare() {
     if (!f || !r || !res.designs.length) return null;
     let best = null;
     res.designs.forEach((d, i) => {
-      const fd = Math.abs(f.start - d.forward.start), rd = Math.abs(r.end - d.reverse.end), qd = q ? Math.abs(q.start - d.probe.start) : 0;
-      if (!best || fd + rd + qd < best.total) best = {i, total: fd + rd + qd, f: [f.start, d.forward.start], r: [r.end, d.reverse.end], q: q && [q.start, d.probe.start]};
+      const fd = Math.abs(f.start - d.forward.start), rd = Math.abs(r.end - d.reverse.end), qd = q && d.probe ? Math.abs(q.start - d.probe.start) : 0;
+      if (!best || fd + rd + qd < best.total) best = {i, total: fd + rd + qd, f: [f.start, d.forward.start], r: [r.end, d.reverse.end], q: q && d.probe && [q.start, d.probe.start]};
     });
     return best;
   });
@@ -749,7 +768,7 @@ $("usePaste").onclick = () => {
 };
 
 // open in a working state: the N gene example, designed
-tmHint();
+probeToggle();
 if (EX.length) { $("genome").value = EX[0].genome; $("target").value = EX[0].target; counts(); setTimeout(() => $("form").requestSubmit(), 200); }
 }
 </script>

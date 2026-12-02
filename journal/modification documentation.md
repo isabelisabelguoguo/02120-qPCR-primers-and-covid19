@@ -1071,7 +1071,7 @@ CGGTTCGGCAGGCGAGGTTAAT with our design 1.
 
 ## Log 18 · 2026-12-01 · Which NCBI design is closest to ours
 
-**Commit:** filled in at the next update
+**Commit:** `5ae92b4` (#80, #81), `eeefc2c` (#81); then #82 (filled in at the next update)
 
 Fake example: `design_primers` gives 5 possible designs, 1 kept; the other
 4 are skipped by the no-overlap rule (every product in 62 bases overlaps).
@@ -1126,6 +1126,38 @@ README top rewritten: "Website" is now one link (website_learn) and a
 standalone five-step "How to use it" with three "Good to know" notes. The
 version list, publishing note and "How the designer works" moved below
 the break, into "What we built" as "Website versions".
+Then: the divider's italic line shortened to "Read more", and the top
+description no longer says the page is only for COVID: it designs primers
+and a probe for one gene in any genome; the examples use SARS-CoV-2.
+
+**#82. Problem:** the designer always added a probe (TaqMan). Many qPCR
+assays use none (an intercalating dye such as SYBR Green), and plain PCR
+never does, so a user who wanted primers only could not get them, and the
+probe's room (>= 18 bases between the primers) forced products >= 54 bp.
+**Fix:** `primer_design.py` version 7: `design_primers(..., with_probe=True)`
+and `possible_designs(..., with_probe)`. With `with_probe=False`: no probe
+windows; the gap between primers only has to be >= 0 (no overlap);
+`design["probe"]` is None and `tm` has no "probe" key; `match_penalty` and
+`temperature_penalty` skip the probe term; `rank_by_conservation`,
+`hairpin_check`/`dimer_check` and `specific` (run_model with probe=None)
+use the two primers only; shortest product `MIN_PRODUCT_NO_PROBE = 36`
+(two 18-base primers); the no-design warning and printing leave the probe
+out; the result gets `"with_probe"`. Default unchanged (probe on).
+`website_learn/primer_design.js`: the same as `designPrimers(...,
+structureChecks, withProbe)`. `website_learn/index.html`: a "Design a probe"
+checkbox (ticked by default) that greys out the probe length, drops the
+probe from the Tm hint, lowers the product minimum to 36, hides the probe
+row and bar in the results, adds a note to run a melt curve (the dye also
+lights up on primer dimers), and leaves PICK_HYB_PROBE out of the live
+Primer-BLAST request. Versions 1-3 unchanged.
+Checks: `check_website_port.py` has a new site "website_learn, no probe"
+(51 cases + product 36-60 and an error at 35): 53 of 53 same; all other
+sites still the same (ALL SAME). `test_primer_design.py`: all cases pass.
+N gene without a probe: 61,027 possible designs (53,212 with one), 3 kept,
+60 bp products, primers Tm 62.9-63.1 C. Page rendered in headless Chrome
+with and without the probe: same designs as Python. README: the
+description, step 3, a "Good to know" note and the designer steps say the
+probe is optional.
 
 ---
 

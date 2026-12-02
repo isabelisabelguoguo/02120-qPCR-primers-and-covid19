@@ -7,6 +7,8 @@
 #                         structure_checks=False
 #   website_structures/   Version 3, temperature + primer dimers + hairpins:
 #                         annealing_c=55, structure_checks=True
+#   website_learn/        a copy of Version 3, checked with the probe and,
+#                         separately, without it (with_probe=False)
 # This script runs the Python and each JavaScript version on the same inputs
 # and checks they return the same designs (sequences, positions, product,
 # penalty, and for the temperature site each oligo's Tm to 1e-9 C), the
@@ -32,11 +34,13 @@ from second_model_annealing_temp import QPCR_CONDITIONS
 from test_primer_design import GENOME, SHIFT, TARGET, basic_genome, random_bases
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SITES = {   # name: (JavaScript file, annealing temperature, dimer and hairpin checks)
-    "Version 1: website (GC only)": (os.path.join(PROJECT, "website", "primer_design.js"), None, False),
-    "Version 2: website_temperature": (os.path.join(PROJECT, "website_temperature", "primer_design.js"), 55.0, False),
-    "Version 3: website_structures": (os.path.join(PROJECT, "website_structures", "primer_design.js"), 55.0, True),
-    "website_learn (Version 3 copy, default lengths)": (os.path.join(PROJECT, "website_learn", "primer_design.js"), 55.0, True),
+LEARN_JS = os.path.join(PROJECT, "website_learn", "primer_design.js")
+SITES = {   # name: (JavaScript file, annealing temperature, dimer and hairpin checks, probe)
+    "Version 1: website (GC only)": (os.path.join(PROJECT, "website", "primer_design.js"), None, False, True),
+    "Version 2: website_temperature": (os.path.join(PROJECT, "website_temperature", "primer_design.js"), 55.0, False, True),
+    "Version 3: website_structures": (os.path.join(PROJECT, "website_structures", "primer_design.js"), 55.0, True, True),
+    "website_learn (Version 3 copy, default lengths)": (LEARN_JS, 55.0, True, True),
+    "website_learn, no probe": (LEARN_JS, 55.0, True, False),
 }
 
 
@@ -112,25 +116,27 @@ def summary(result):
         "target": result["target"],
         "possible": result["possible"],
         "checked": result["checked"],
-        "designs": [{**{o: [d[o]["seq"], d[o]["start"], d[o]["end"]] for o in keep},
+        "designs": [{**{o: None if d[o] is None else [d[o]["seq"], d[o]["start"], d[o]["end"]]
+                        for o in keep},
                      "product": [d["product_start"], d["product_end"], d["product_length"]],
                      "penalty": d["match_penalty"]} for d in result["designs"]],
     }
 
 
-def run_python(genome, target, allowance, product, annealing, conditions=None, structures=True):
+def run_python(genome, target, allowance, product, annealing, conditions=None, structures=True,
+               probe=True):
     try:
         return summary(design_primers(genome, target, allowance, *product, annealing_c=annealing,
                                       conditions=conditions or QPCR_CONDITIONS,
-                                      structure_checks=structures))
+                                      structure_checks=structures, with_probe=probe))
     except ValueError as error:
         return {"error": str(error)}
 
 
-def run_javascript(js_file, all_cases, structures=True):
+def run_javascript(js_file, all_cases, structures=True, probe=True):
     inputs = [{"genome": c[1], "target": c[2], "allowance": c[3], "product": list(c[4]),
                "annealing": c[5], "conditions": c[6] if len(c) > 6 else None,
-               "structures": structures} for c in all_cases]
+               "structures": structures, "probe": probe} for c in all_cases]
     runner = """
     function round9(x) { return Math.round(x * 1e9) / 1e9; }
     function round6(x) { return Math.round(x * 1e6) / 1e6; }
@@ -139,7 +145,7 @@ def run_javascript(js_file, all_cases, structures=True):
         var r = c.annealing === "gc-site"
           ? PrimerDesign.designPrimers(c.genome, c.target, c.allowance, c.product[0], c.product[1])
           : PrimerDesign.designPrimers(c.genome, c.target, c.allowance, c.product[0], c.product[1], 3, c.annealing,
-                                       c.conditions || PrimerDesign.QPCR_CONDITIONS, c.structures);
+                                       c.conditions || PrimerDesign.QPCR_CONDITIONS, c.structures, c.probe);
         return {
           dimers: r.designs.map(function (d) {
             if (!d.dimers) return null;
@@ -170,7 +176,7 @@ def run_javascript(js_file, all_cases, structures=True):
             return {
               forward: [d.forward.seq, d.forward.start, d.forward.end],
               reverse: [d.reverse.seq, d.reverse.start, d.reverse.end],
-              probe: [d.probe.seq, d.probe.start, d.probe.end],
+              probe: d.probe === null ? null : [d.probe.seq, d.probe.start, d.probe.end],
               product: [d.product_start, d.product_end, d.product_length],
               penalty: d.match_penalty,
             };
@@ -215,16 +221,19 @@ def site_cases(site_annealing):
 
 if __name__ == "__main__":
     total_failures = 0
-    for site, (js_file, site_annealing, structures) in SITES.items():
+    for site, (js_file, site_annealing, structures, probe) in SITES.items():
         print(f"\n=== {site} ===")
         all_cases = site_cases(site_annealing)
-        javascript = run_javascript(js_file, all_cases, structures)
+        if not probe:   # without a probe the shortest product can go down to 36 bp
+            all_cases += [("product 36-60, no probe", GENOME, TARGET, 2, (36, 60), site_annealing),
+                          ("error: shortest product 35", GENOME, TARGET, 2, (35, 60), site_annealing)]
+        javascript = run_javascript(js_file, all_cases, structures, probe)
         failures = 0
         for case, js in zip(all_cases, javascript):
             name, genome, target, allowance, product, annealing = case[:6]
             py = run_python(genome, target, allowance, product,
                             None if annealing == "gc-site" else annealing,
-                            case[6] if len(case) > 6 else None, structures)
+                            case[6] if len(case) > 6 else None, structures, probe)
             if annealing == "gc-site" and "error" not in js:
                 js = {**js, "tms": [None] * len(js.get("designs", [])),
                       "dimers": [None] * len(js.get("designs", [])), "dimer_rejected": 0,
